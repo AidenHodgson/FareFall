@@ -16,8 +16,14 @@ from .db import D1
 
 # Starter routes for new people (keep in sync with web/src/index.js)
 DEFAULT_ROUTES = [
-    *[(d, 5, 10) for d in ["LHR", "CDG", "FCO", "AMS", "BCN", "MAD", "FRA", "DUB"]],
-    *[(d, 7, 14) for d in ["HND", "ICN", "HKG", "SIN", "BKK", "TPE"]],
+    # Europe: 5 to 10 nights
+    *[(d, 5, 10) for d in ["LHR", "CDG", "FCO", "AMS", "BCN", "MAD", "FRA", "DUB", "LIS", "ATH",
+                           "MUC", "ZRH", "VIE", "PRG", "CPH", "EDI", "MXP", "IST", "KEF", "BER"]],
+    # Canada: 3 to 7 nights
+    *[(d, 3, 7) for d in ["YYZ", "YUL", "YVR"]],
+    # Asia: 7 to 14 nights
+    *[(d, 7, 14) for d in ["HND", "ICN", "HKG", "SIN", "BKK", "TPE",
+                           "KIX", "MNL", "SGN", "DEL", "KUL", "PVG"]],
 ]
 
 

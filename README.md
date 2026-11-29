@@ -67,7 +67,7 @@ It redeploys on its own whenever anything in `web/` changes.
 
 Open `https://<your SITE_URL>/admin/<your ADMIN_KEY>`. Bookmark it, since it's your admin page. From there you can:
 
-- Add someone by name, email and home airport. They start with 14 starter routes (8 in Europe for 5 to 10 nights, 6 in Asia for 7 to 14 nights) unless you untick the box
+- Add someone by name, email and home airport. They start with 35 starter routes from Atlanta (20 in Europe for 5 to 10 nights, 3 in Canada for 3 to 7 nights, 12 in Asia for 7 to 14 nights) unless you untick the box
 - Copy their private settings link, or tap "Email it to them"
 - Make a new link if someone's gets shared around (the old one stops working)
 
@@ -98,6 +98,12 @@ python -m flightwatch.manage pause-watch 3
 Go to **Actions > Check flights > Run workflow** and tick **Also send everyone a short test email**. Everyone gets a short "Flightwatch is set up" note (no fares) so you know email works. After that it runs on its own every 3 hours. A deal only gets sent once a week unless the price drops another 10%, so frequent checks won't spam anyone.
 
 Sale alerts can start from the first run, since Google supplies each trip's typical price.
+
+## The website
+
+- **`/`** is a public board of the best current fare on every route being watched, compared to Google's typical price. Filter by region and airline, sort by biggest discount or lowest price, and tap any fare to open those exact dates on Google Flights.
+- **`/u/<token>`** is each person's page: the best fares on their own routes at the top, then their alerts, airlines and routes (grouped by region).
+- **`/u/<token>/fares`** lists every route they watch, best fare first.
 
 ## Airlines
 

@@ -6,6 +6,7 @@ Usage:
                                         # set up" note to check email works
 """
 import argparse
+import json
 import logging
 import os
 from datetime import date, timedelta
@@ -98,6 +99,12 @@ def evaluate_watch(w, results, normal):
         "window_share": window.share(len(sales), checked),
         "sale_dates": len(sales),
         "price_span": (min(x["price"] for x in sales), max(x["price"] for x in sales)),
+        "dates": [  # every sale date, cheapest first, each with its own link
+            {"depart": x["dep"].isoformat(), "return": x["ret"].isoformat(), "price": x["price"],
+             "flight": airlines.describe(x["option"]),
+             "link": booking_link(w["origin"], w["destination"], x["dep"].isoformat(), x["ret"].isoformat())}
+            for x in sorted(sales, key=lambda x: x["price"])[:8]
+        ],
         "link": booking_link(w["origin"], w["destination"], top["dep"].isoformat(), top["ret"].isoformat()),
     }
 
@@ -147,12 +154,20 @@ def run(test=False, dry_run=False):
                 continue
             ret = depart + timedelta(days=nights)
             results.append((depart, ret, r))
+            opts = r.get("options") or []
+            per_airline = {}
+            for o in opts:  # cheapest fare that includes each airline
+                for a in set(o["airlines"]):
+                    per_airline[a] = min(per_airline.get(a, o["price"]), o["price"])
             db.execute(
                 """INSERT INTO prices (origin, destination, cabin, depart_date, return_date, price,
-                                       typical, range_low, range_high)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                       typical, range_low, range_high, airline, stops, airline_prices)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 [origin, dest, cabin, depart.isoformat(), ret.isoformat(), r["price"],
-                 r.get("typical"), r.get("range_low"), r.get("range_high")],
+                 r.get("typical"), r.get("range_low"), r.get("range_high"),
+                 ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
+                 opts[0]["stops"] if opts else None,
+                 json.dumps(per_airline, separators=(",", ":")) if per_airline else None],
             )
         log.info("%s-%s %s %sn: %d prices, own normal=%s", origin, dest, cabin, nights, len(results), normal)
         if not results:

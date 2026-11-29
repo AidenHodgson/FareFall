@@ -41,8 +41,9 @@ CREATE TABLE IF NOT EXISTS prices (
   typical INTEGER,                 -- Google's typical price for this search
   range_low INTEGER,               -- Google's usual price range
   range_high INTEGER,
-  airline TEXT,
+  airline TEXT,                    -- airlines on the cheapest itinerary, e.g. 'DL,KE'
   stops INTEGER,
+  airline_prices TEXT,             -- JSON: cheapest price per airline, e.g. {"DL": 980, "AA": 812}
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_prices_route ON prices(origin, destination, cabin, checked_at);

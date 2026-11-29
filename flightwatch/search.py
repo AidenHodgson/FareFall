@@ -1,5 +1,6 @@
 """Price lookups through the open-source fli Google Flights scraper."""
 import logging
+import time
 from datetime import date, timedelta
 
 from fli.core.builders import build_date_search_segments
@@ -65,12 +66,20 @@ class PriceChecker:
             to_date=depart.isoformat(),
             duration=nights,
         )
-        try:
-            url = page_url(build_tfs(filters, travel_dates=[depart.isoformat(), ret.isoformat()]), "USD")
-            payload = fetch_payload(self.client.client, url)
-        except Exception as e:  # Google changes things, keep the run going
-            log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
-            return None
+        url = page_url(build_tfs(filters, travel_dates=[depart.isoformat(), ret.isoformat()]), "USD")
+        payload = None
+        for attempt in range(3):
+            try:
+                payload = fetch_payload(self.client.client, url)
+                break
+            except Exception as e:  # Google changes things, keep the run going
+                if "429" in str(e) and attempt < 2:
+                    wait = 20 * (attempt + 1)
+                    log.warning("Google asked us to slow down, waiting %ss", wait)
+                    time.sleep(wait)
+                    continue
+                log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
+                return None
         if not payload:
             return None
         insights = parse_insights(payload)

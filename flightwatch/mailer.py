@@ -107,7 +107,10 @@ CITY = {
     "SYD": "Sydney", "AKL": "Auckland", "CUN": "Cancun", "MEX": "Mexico City", "SJU": "San Juan",
     "HNL": "Honolulu", "OGG": "Maui", "LAX": "Los Angeles", "SFO": "San Francisco",
     "JFK": "New York", "BOS": "Boston", "ORD": "Chicago", "DEN": "Denver", "SEA": "Seattle",
-    "MIA": "Miami", "MCO": "Orlando", "LAS": "Las Vegas",
+    "MIA": "Miami", "MCO": "Orlando", "LAS": "Las Vegas", "BER": "Berlin", "YYZ": "Toronto",
+    "YUL": "Montreal", "YVR": "Vancouver", "YYC": "Calgary", "KIX": "Osaka", "MNL": "Manila",
+    "SGN": "Ho Chi Minh City", "HAN": "Hanoi", "DEL": "Delhi", "BOM": "Mumbai", "KUL": "Kuala Lumpur",
+    "PVG": "Shanghai", "DPS": "Bali", "BRU": "Brussels", "NCE": "Nice",
 }
 
 
@@ -143,6 +146,20 @@ def _card(d):
     lo, hi = d.get("price_span") or (d["price"], d["price"])
     span_prices = f" ({_money(lo)} to {_money(hi)})" if hi > lo else ""
     share = d.get("window_share") or ""
+    dates = d.get("dates") or []
+    date_rows = "".join(
+        f"""<tr>
+          <td style="padding:9px 0;border-top:1px solid #efece6;font-size:14px;color:#16181d">
+            <a href="{x['link']}" style="color:#16181d;text-decoration:none"><b>{_nice_date(x['depart'])}</b> to {_nice_date(x['return'])}</a>
+            <div style="font-size:12px;color:#6b7078">{x.get('flight') or ''}</div></td>
+          <td align="right" style="padding:9px 0;border-top:1px solid #efece6;white-space:nowrap">
+            <a href="{x['link']}" style="color:#0b6e4f;font-weight:700;text-decoration:none;font-size:15px">{_money(x['price'])} &rsaquo;</a></td>
+        </tr>""" for x in dates)
+    dates_html = (f"""<tr><td colspan="2" style="padding:12px 20px 0">
+      <div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b7078;margin-bottom:2px">
+        {'All sale dates' if len(dates) > 1 else 'Sale date'} &middot; tap one to open it</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{date_rows}</table>
+    </td></tr>""" if dates else "")
     other = ("<div style='margin-top:6px;font-size:13px;color:#9a6700'>Your airline doesn't fly this "
              "route on these dates, so this is the best other option.</div>") if d.get("other_airline") else ""
     return f"""
@@ -162,14 +179,14 @@ def _card(d):
     </td></tr>
     <tr><td colspan="2" style="padding:14px 20px 4px;font-size:15px;color:#16181d;line-height:1.55">
       <b>{d.get('flight') or 'Round trip'}</b>, round trip, {d.get('nights', '')} nights<br>
-      Cheapest: {_nice_date(d['depart'])} to {_nice_date(d['return'])}<br>
       <b>On sale:</b> {d.get('window') or 'this date'}<br>
       {f'<span style="color:#6b7078">Sale fares on {share}{span_prices}</span>' if share else ''}
       {f'<br><span style="color:#6b7078">{rng}</span>' if rng else ''}
       {other}
     </td></tr>
+    {dates_html}
     <tr><td colspan="2" style="padding:14px 20px 20px">
-      <a href="{d['link']}" style="display:inline-block;background:#16181d;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 18px;border-radius:10px">See it on Google Flights</a>
+      <a href="{d['link']}" style="display:inline-block;background:#16181d;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 18px;border-radius:10px">Open the cheapest on Google Flights</a>
     </td></tr>
   </table>
 </td></tr>"""
@@ -186,9 +203,9 @@ def render(name, deals, manage_url=None):
         lines.append(
             f"{city(d['origin'])} to {city(d['destination'])}: {_money(d['price'])}{off}\n"
             f"  {d.get('flight') or 'Round trip'}, {d.get('nights', '')} nights\n"
-            f"  Cheapest: {_nice_date(d['depart'])} to {_nice_date(d['return'])}\n"
             f"  On sale: {d.get('window') or 'this date'} ({d.get('window_share', '')})\n"
-            f"  {d['link']}"
+            + "".join(f"  - {_nice_date(x['depart'])} to {_nice_date(x['return'])}: {_money(x['price'])}  {x['link']}\n"
+                      for x in (d.get('dates') or [{'depart': d['depart'], 'return': d['return'], 'price': d['price'], 'link': d['link']}]))
         )
     manage_text = f"\n\nChange your routes or pause alerts: {manage_url}" if manage_url else ""
     text = (f"Hi {name},\n\n" + "\n\n".join(lines)
