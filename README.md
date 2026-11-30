@@ -127,6 +127,40 @@ Home airports: the 25 in `SIGNUP_ORIGINS` (web/src/data.js), changeable later in
 
 Limits: 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
 
+## More pages
+
+- **/calendar**: one calendar for everything with a date. The cheapest round trip leaving each day from your airport, your school's breaks, holidays, Friday to Sunday trips and your booked trips. Tap a day for every fare that day.
+- **/breaks/&lt;school&gt;/&lt;break&gt;**: trips that fit inside a school break. Schools live in `data/schools.json` (UGA, Georgia Southern, Kennesaw State, Samford, Virginia Tech); the checker and the site both read it. Summer dates are estimates until schools post them.
+- **/weekends**: Friday to Sunday trips. Each check searches 6 weekend trips, rotating through the next 8 Fridays.
+- **/from/ATL** and **/to/LIS**: airport and destination pages. Destination pages show the cheapest month and the weather by month (Open-Meteo, free, cached).
+- **/archive**: every sale FareFall has caught (table `deal_log`), with possible mistake fares flagged.
+- **/anywhere**: the cheapest real fare to anywhere under a budget.
+- **/trends** and **/guides**: monthly trends written from the price data, and a student travel guide.
+- Route pages add a cheapest-dates grid, a book-or-wait call, a with-a-bag estimate (fees in `web/src/cost.js`, as of May 2026) and a Share button that makes an image for iMessage or Instagram.
+
+## More alerts
+
+- **Booked trips** (Trips tab): add a ticket you bought and FareFall re-prices it every 6 hours. If it drops by your amount, you get an email.
+- **Budget watches** (Trips tab): anywhere under $X from your airport. Google Explore leads get a real search before anything is emailed.
+- **School breaks** (Settings): pick a school to get break dates checked, and optionally only hear about trips that fit your breaks.
+- **Possible mistake fares**: 55%+ under typical and well under Google's low range get their own subject line.
+
+## Sign-in
+
+Email codes: type your email, get a 6-digit code (it comes through the Send emails workflow, so it takes about a minute). Private links still work too.
+
+## Waiting on keys
+
+These are built but stay hidden until their Worker secret is set (`cd web && npx wrangler secret put NAME`):
+
+- `ANTHROPIC_API_KEY`: turns on **Ask FareFall** (/chat), a plain-English helper on Claude Haiku that can search fares and change your routes. It only quotes prices from the database. Optional: `CHAT_MODEL` (default `claude-haiku-5-5`), `CHAT_MONTHLY_CAP_USD` (default 5), `CHAT_DAILY_PER_USER` (default 40), `CHAT_IN_PER_M` / `CHAT_OUT_PER_M` (price per million tokens, to match the model you pick).
+- `TRAVELPAYOUTS_TOKEN`: whole-trip cost with a place to stay on route pages (`web/src/stays.js`).
+- Award seats need a separate data source; nothing is wired for them yet.
+
+## App API
+
+`/api/v1` serves JSON for a phone app: deals, route detail, calendar, code sign-in (`auth/code`, `auth/verify` give back a token), `me`, and `devices` to register an Expo push token. Anyone with a registered phone gets a push alongside each email.
+
 ## How checks scale
 
 Runs are small and frequent instead of big and rare. Cloudflare starts one at 5 past every hour (GitHub's own schedule every 3 hours is a backup, and a run skips itself if another started in the last 40 minutes). Each run:
