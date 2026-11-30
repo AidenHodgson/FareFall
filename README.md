@@ -160,6 +160,14 @@ People with it turned on (a toggle on their settings page) get a short email Sun
 
 The admin page has **Send me test emails**, which sends one of every email (sale, multi-sale, check-in, welcome, sign-in link, setup) built from today's real prices. They go only to `ADMIN_EMAIL`, or the first account if that isn't set, with subjects starting with [Test]. The **Check flights** workflow's test box also emails only the admin. Locally: `python -m flightwatch.preview`.
 
+## Watchdog
+
+Every hour, on Cloudflare (separate from GitHub), the Worker checks that a price check has finished in the last 6 hours and that the last 3 runs didn't all fail. If something's wrong, it emails the admin (the first account) at most every 12 hours and shows a warning at the top of the admin page.
+
+## Privacy
+
+`/privacy` explains what's stored (first name, email, settings, sent-deal history, a sign-in cookie, a one-way hash of the sign-up IP) and that nothing is sold or shared. Anyone can delete their account from Settings, which removes all of it immediately.
+
 ## If email stops working
 
 Prices are always saved, and any sale that couldn't be sent waits and goes out on the next run that can send. Flightwatch also opens one GitHub issue called "Flightwatch can't send email" with the exact reason and the waiting deals. GitHub notifies you about it, and it closes itself once email works again. The issue never includes anyone's email address.

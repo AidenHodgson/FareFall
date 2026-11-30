@@ -65,7 +65,7 @@ ${body}
 <footer class="muted small">
   <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/#signup">Sign up free</a>`}</div>
   Prices from Google Flights. Fares change fast, so check before you book. Free and
-  open source on <a href="https://github.com/AidenHodgson/Flightwatch">GitHub</a>.</footer>
+  open source on <a href="https://github.com/AidenHodgson/Flightwatch">GitHub</a>. <a href="/privacy">Privacy</a></footer>
 </main>
 <script>document.addEventListener("click",function(e){var m=document.querySelector("details.menu");if(m&&m.open&&!m.contains(e.target))m.open=false});</script>
 </body></html>`,

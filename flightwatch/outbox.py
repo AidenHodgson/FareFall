@@ -31,6 +31,9 @@ def run(db=None):
         link = f"{site}/u/{r['token']}"
         if r["kind"] == "welcome":
             subject, html, text = mailer.render_welcome(r["name"], link, r["routes"], r["origin"] or "ATL", site)
+        elif r["kind"].startswith("watchdog"):
+            reason = r["kind"].split(":", 1)[1] if ":" in r["kind"] else "Price checks seem to have stopped."
+            subject, html, text = mailer.render_watchdog(r["name"], reason, site)
         else:
             subject, html, text = mailer.render_link(r["name"], link)
         try:

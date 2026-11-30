@@ -159,7 +159,13 @@ export async function accountSettings(env, user, base, msg) {
       <div class="toggle"><div><b>Your page link</b><div class="muted small">It's your login. Bookmark it, and don't share it.</div></div></div>
       <div class="toggle"><div><b>Sign out here</b><div class="muted small">The site stops remembering you on this device. Your link still works.</div></div>
         <a class="btn ghost small" href="/logout">Sign out</a></div>
-    </div>`;
+    </div>
+    <h2>Delete account</h2>
+    <form method="post" action="${base}/delete" class="card stack">
+      <p class="muted small" style="margin:0">Removes your name, email, routes, settings and alert history right away. This can't be undone. <a href="/privacy">Privacy</a></p>
+      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my Flightwatch account</label>
+      <button class="danger">Delete my account</button>
+    </form>`;
   return shell(user, base, "settings", "Settings", body, msg);
 }
 

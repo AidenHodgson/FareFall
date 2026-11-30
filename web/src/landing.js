@@ -40,6 +40,7 @@ function signupBlock(open, msg) {
         <label class="inline"><input type="checkbox" name="digest" value="1" checked> Also send a short check-in Sunday and Wednesday mornings</label>
         <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
         <button class="big">Sign up free</button>
+        <p class="muted small" style="margin:0">We only use your name and email to send your alerts. <a href="/privacy">Privacy</a></p>
         <p class="muted small" style="margin:0">${SIGNUP_ORIGINS.length} U.S. home airports. You can change everything later, including your home airport.</p>
       </form>` : `<p class="muted">Sign-ups are closed for the moment. Everything else is still free to browse.</p>`}
 
@@ -145,6 +146,36 @@ export function signinPage(url, me) {
         <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
   return page("Sign in: Flightwatch", body, { me, active: "signin" });
+}
+
+export function privacyPage(me) {
+  const body = `
+    <h1>Privacy</h1>
+    <p class="lede">Short version: we keep the least we can, use it only to send you flight sales, and you can delete it anytime.</p>
+    <h2>What we collect</h2>
+    <ul class="list">
+      <li><b>Your first name and email</b>, so we can send your alerts and greet you.</li>
+      <li><b>Your settings</b>: home airport, routes, airlines and alert preferences.</li>
+      <li><b>A record of sale emails sent to you</b>, so you don't get the same deal twice.</li>
+      <li><b>A sign-in cookie</b> on your device after you open your private link, so the site remembers you. It holds your link's code and nothing else.</li>
+      <li><b>When you sign up</b>, a one-way scrambled version of your IP address, kept to stop spam sign-ups. We can't turn it back into your address.</li>
+    </ul>
+    <h2>What we don't do</h2>
+    <ul class="list">
+      <li>No ads, no tracking pixels, no analytics on you.</li>
+      <li>We never sell or share your information.</li>
+      <li>No passwords to leak: your private link is your login.</li>
+    </ul>
+    <h2>Who handles it</h2>
+    <p>Your account lives in a Cloudflare database. Emails are sent through Gmail. Price checks run on GitHub. Fare data comes from Google Flights. Each of these companies handles data under its own privacy policy.</p>
+    <h2>Your choices</h2>
+    <ul class="list">
+      <li><b>Pause or change alerts</b> anytime from your page.</li>
+      <li><b>Delete your account</b> from Settings on your page. That removes your name, email, routes and history right away.</li>
+      <li>Lost your link? <a href="/signin">Get it emailed again</a>.</li>
+    </ul>
+    <p class="muted small">Questions or a deletion request you can't do yourself? Reply to any Flightwatch email. Last updated November 29, 2026.</p>`;
+  return page("Privacy: Flightwatch", body, { me, description: "What Flightwatch collects, why, and how to delete it." });
 }
 
 export async function aboutPage(env, me) {

@@ -355,3 +355,17 @@ def render_link(name, link):
     html = layout("Here's the link to your Flightwatch page.", "Here's your link.", f"Hi {name}, tap below to open your Flightwatch page.", inner)
     text = f"Hi {name},\n\nHere's your Flightwatch page. It's your login, so don't share it:\n{link}\n\nDidn't ask for this? You can ignore it."
     return subject, html, text
+
+
+def render_watchdog(name, reason, site_url=""):
+    """To the admin when price checks look stuck."""
+    subject = "Flightwatch: price checks need a look"
+    gh = "https://github.com/AidenHodgson/Flightwatch/actions"
+    inner = panel(f"{chip('Needs attention', RED, RED_SOFT)}<div style='margin-top:8px'>{reason}</div>"
+                  f"<div style='margin-top:14px'>{button(gh, 'Open GitHub Actions')}</div>"
+                  f"<div style='color:{MUTED};font-size:14px;margin-top:6px'>The run logs show what went wrong. "
+                  "Nothing is lost: sales that couldn't be checked or sent get picked up by the next good run.</div>")
+    html = layout(reason, "Price checks need a look.", f"Hi {name}, this is Flightwatch's watchdog.", inner, None,
+                  "You get this at most twice a day, only while something is wrong.")
+    text = f"Hi {name},\n\n{reason}\n\nCheck the run logs: {gh}"
+    return subject, html, text

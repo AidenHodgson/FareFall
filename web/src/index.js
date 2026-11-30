@@ -15,19 +15,21 @@ import {
 import {
   accountFares, accountHome, accountRoutes, accountSettings, packInserts, starterInserts, userAction,
 } from "./account.js";
-import { dispatch } from "./github.js";
-import { aboutPage, dealsPage, landingPage, signinPage } from "./landing.js";
+import { dispatch, recentRuns } from "./github.js";
+import { aboutPage, dealsPage, landingPage, privacyPage, signinPage } from "./landing.js";
 import { routePage } from "./route.js";
 import { FAVICON, ago, esc, money, page, redirect } from "./ui.js";
 
 export default {
-  // Cloudflare cron (wrangler.toml): start the price check on time
+  // Cloudflare cron (wrangler.toml): start the price check on time, then the watchdog
   async scheduled(event, env, ctx) {
     const r = await dispatch(env, "check.yml", { source: "cloudflare" });
-    await env.DB.prepare(
-      `INSERT INTO settings (key, value, updated_at) VALUES ('cf_dispatch', ?, datetime('now'))
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-    ).bind(r.ok ? "ok" : `error: ${r.error}`).run();
+    await setSetting(env, "cf_dispatch", r.ok ? "ok" : `error: ${r.error}`);
+    try {
+      await watchdog(env);
+    } catch (e) {
+      console.log("watchdog failed", e);
+    }
   },
 
   async fetch(request, env, ctx) {
@@ -57,6 +59,7 @@ async function route(request, env, ctx) {
   if (parts[0] === "deals" && method === "GET") return dealsPage(env, url, me);
   if (parts[0] === "how" && method === "GET") return aboutPage(env, me);
   if (parts[0] === "signin" && method === "GET") return signinPage(url, me);
+  if (parts[0] === "privacy" && method === "GET") return privacyPage(me);
   if (parts[0] === "fares" && method === "GET") return faresPage(env, url, me);
   if (parts[0] === "r" && parts[1] && method === "GET") {
     const m = parts[1].toUpperCase().match(/^([A-Z]{3})-([A-Z]{3})$/);
@@ -85,6 +88,21 @@ async function route(request, env, ctx) {
     if (method === "GET" && parts[2] === "fares") return remember(await accountFares(env, user, base, url, msg), user);
     if (method === "GET" && parts[2] === "routes") return remember(await accountRoutes(env, user, base, msg), user);
     if (method === "GET" && parts[2] === "settings") return remember(await accountSettings(env, user, base, msg), user);
+    if (method === "POST" && parts[2] === "delete") {
+      const form = await readForm(request);
+      if (form.get("confirm") !== "yes") return redirect(`${base}/settings?m=${encodeURIComponent("Tick the box to confirm deleting your account")}`);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM alerts WHERE watch_id IN (SELECT id FROM watches WHERE user_id = ?)").bind(user.id),
+        env.DB.prepare("DELETE FROM watches WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM outbox WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM digests WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM signups WHERE email = ?").bind(user.email),
+        env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
+      ]);
+      return new Response(null, { status: 303, headers: {
+        Location: `/?m=${encodeURIComponent("Your account and everything in it is deleted.")}`,
+        "Set-Cookie": "fw=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
+    }
     if (method === "POST") {
       const form = await readForm(request);
       const result = await userAction(env, user, parts.slice(2).join("/"), form);
@@ -281,7 +299,8 @@ async function adminPage(env, url, base, msg) {
             (SELECT value || ' (' || updated_at || ' UTC)' FROM settings WHERE key = 'cf_dispatch') AS cf,
             (SELECT COUNT(*) FROM users WHERE confirmed = 0) AS pending,
             (SELECT COUNT(*) FROM outbox WHERE sent_at IS NULL) AS queued,
-            (SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY id DESC LIMIT 1) AS mailerr`
+            (SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY id DESC LIMIT 1) AS mailerr,
+            (SELECT value FROM settings WHERE key = 'watchdog') AS watchdog`
   ).first();
   const rows = users.map((u) => {
     const link = u.token ? `${url.origin}/u/${u.token}` : "";
@@ -297,6 +316,7 @@ async function adminPage(env, url, base, msg) {
     ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
     <h1>Admin</h1>
     <div class="stat"><span>${users.length} people${st.pending ? ` (${st.pending} not confirmed yet)` : ""}</span><span>Last check ${ago(last?.t)}</span><span>${last?.routes || 0} routes checked today</span></div>
+    ${st.watchdog && st.watchdog !== "ok" ? `<div class="verdict rising"><b>Watchdog:</b> ${esc(st.watchdog)} <a href="https://github.com/AidenHodgson/Flightwatch/actions">Open runs</a></div>` : st.watchdog === "ok" ? `<div class="verdict good"><b>Watchdog:</b> checks are running normally.</div>` : ""}
     <div class="card">
       <div class="toggle"><div><b>Sign-ups ${st.open === "0" ? "closed" : "open"}</b><div class="muted small">Anyone can join from the home page</div></div>
         <form method="post" action="${base}/signups"><button class="ghost small">${st.open === "0" ? "Open" : "Close"}</button></form></div>
@@ -338,6 +358,46 @@ Setup:
 5. Optional: turn on the check-in email for a Sunday and Wednesday update.
 
 Alerts come from "Flightwatch", so add it to your contacts if one lands in spam. Big sales don't happen every day, so quiet is normal.`;
+}
+
+// ---------- watchdog ----------
+// Runs on Cloudflare every hour, separate from GitHub, so it notices if checks stop.
+// Emails the admin (the first account) at most every 12 hours while something is wrong.
+
+async function watchdog(env) {
+  const STALE_HOURS = 6;
+  const last = await env.DB.prepare("SELECT MAX(last_full) AS t FROM route_state").first();
+  const lastPrice = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
+  const newest = [last?.t, lastPrice?.t].filter(Boolean).sort().pop();
+  const hours = newest ? (Date.now() - Date.parse(newest.replace(" ", "T") + "Z")) / 3600000 : 999;
+  const problems = [];
+  if (hours > STALE_HOURS) problems.push(`No price check has finished in ${Math.round(hours)} hours.`);
+  const runs = await recentRuns(env, "check.yml", 5);
+  if (runs) {
+    const done = runs.filter((x) => x.status === "completed").slice(0, 3);
+    if (done.length === 3 && done.every((x) => x.conclusion === "failure")) problems.push("The last 3 price checks failed.");
+  } else if (env.GITHUB_TOKEN) {
+    problems.push("Couldn't reach GitHub to check on the runs. The GitHub token may have expired.");
+  }
+  const status = problems.length ? problems.join(" ") : "ok";
+  await setSetting(env, "watchdog", status);
+  if (!problems.length) return;
+  const alerted = await env.DB.prepare(
+    "SELECT 1 FROM settings WHERE key = 'watchdog_alerted' AND updated_at >= datetime('now', '-12 hours')"
+  ).first();
+  if (alerted) return;
+  const admin = await env.DB.prepare("SELECT id FROM users ORDER BY id LIMIT 1").first();
+  if (!admin) return;
+  await env.DB.prepare("INSERT INTO outbox (kind, user_id) VALUES (?, ?)").bind(`watchdog:${status}`, admin.id).run();
+  await dispatch(env, "send-emails.yml");
+  await setSetting(env, "watchdog_alerted", status);
+}
+
+async function setSetting(env, key, value) {
+  await env.DB.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).bind(key, value).run();
 }
 
 // ---------- helpers ----------
