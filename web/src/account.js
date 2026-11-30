@@ -1,0 +1,333 @@
+// A person's pages. Their private link is their login: /u/<token>/...
+//   /u/<token>           home: what Flightwatch looks for, sales you got, your best fares
+//   /u/<token>/fares     best current fare on each of your routes
+//   /u/<token>/routes    add, edit and remove routes, route packs
+//   /u/<token>/settings  alerts, check-in email, airlines, sign out on this device
+
+import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
+import {
+  AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
+  MAX_ROUTES, PACKS, REGIONS, airlineName, regionOf,
+} from "./data.js";
+import { ago, esc, money, niceDate, page } from "./ui.js";
+
+function subnav(base, on) {
+  const tabs = [["home", base, "Home"], ["fares", `${base}/fares`, "Fares"], ["routes", `${base}/routes`, "Routes"], ["settings", `${base}/settings`, "Settings"]];
+  return `<div class="subnav">${tabs.map(([k, h, n]) => `<a href="${h}" class="${k === on ? "on" : ""}">${n}</a>`).join("")}</div>`;
+}
+
+function shell(user, base, on, title, body, msg) {
+  return page(title, `${subnav(base, on)}${msg ? `<div class="note">${esc(msg)}</div>` : ""}${body}`,
+    { me: user, active: "you", wide: on === "fares" });
+}
+
+function airlineSummary(user) {
+  const wanted = (user.airlines || "").split(",").filter(Boolean);
+  if (!wanted.length) return "Any airline";
+  return `${wanted.map(airlineName).join(", ")}${user.airline_mode === "only" ? " only" : ", others where they don't fly"}`;
+}
+
+export async function accountHome(env, user, base, msg) {
+  const { watches, fares, checkedAt } = await loadUser(env, user);
+  const active = watches.filter((w) => w.active);
+  const byRegion = {};
+  for (const w of active) byRegion[regionOf(w.destination)] = (byRegion[regionOf(w.destination)] || 0) + 1;
+  const regionNames = Object.fromEntries(REGIONS);
+  const origins = [...new Set(active.map((w) => w.origin))];
+  const nonstop = active.filter((w) => w.max_stops === 0).length;
+  const custom = active.filter((w) => w.drop_pct !== 30 || w.max_price).length;
+  const { results: sent } = await env.DB.prepare(
+    `SELECT w.origin, w.destination, a.price, a.depart_date, a.return_date, a.sent_at FROM alerts a
+     JOIN watches w ON w.id = a.watch_id WHERE w.user_id = ? ORDER BY a.sent_at DESC LIMIT 8`
+  ).bind(user.id).all();
+  const top = sortFares(fares, "deal").slice(0, 4);
+  const onSale = fares.filter((f) => f.sale).length;
+
+  const body = `
+    <h1>Hi ${esc(user.name)}</h1>
+    <div class="stat"><span class="pill-status ${user.active ? "on" : "off"}">${user.active ? "Alerts on" : "Alerts paused"}</span>
+      <span>Checked ${ago(checkedAt)}</span><span>${onSale ? `<b style="color:var(--sale)">${onSale} of your routes on sale</b>` : "No sales on your routes right now"}</span></div>
+
+    <div class="card looking">
+      <div class="row between"><b>What Flightwatch is looking for</b><a class="small" href="${base}/routes">Edit</a></div>
+      <dl>
+        <dt>Routes</dt><dd>${active.length} from ${origins.map((o) => esc(CITY[o] || o)).join(", ") || "-"}${watches.length > active.length ? ` <span class="muted">(${watches.length - active.length} paused)</span>` : ""}
+          <div class="tags">${Object.entries(byRegion).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<span class="tag">${regionNames[r] || r} ${n}</span>`).join("")}</div></dd>
+        <dt>Airlines</dt><dd>${esc(airlineSummary(user))} <a class="small" href="${base}/settings#airlines">Change</a></dd>
+        <dt>A sale is</dt><dd>Below the usual range, ${custom ? "your chosen % off (30% on most routes)" : "at least 30% off"}, and $150+ saved${nonstop ? `. Nonstop only on ${nonstop} route${nonstop > 1 ? "s" : ""}` : ""}</dd>
+        <dt>Emails go to</dt><dd>${esc(user.email)}${user.digest ? ", plus a check-in Sunday and Wednesday" : ""} <a class="small" href="${base}/settings">Change</a></dd>
+      </dl>
+    </div>
+
+    <div class="row between" style="margin-top:26px"><h2 style="margin:0">Best on your routes</h2><a class="small" href="${base}/fares">All ${fares.length} &rsaquo;</a></div>
+    ${top.length ? `<div class="fares">${top.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Fares show up after the next check.</div>`}
+
+    <h2>Sale emails you've gotten</h2>
+    ${sent.length ? `<div class="card dates">${sent.map((a) => `<a class="daterow" href="/r/${a.origin}-${a.destination}">
+        <div><b>${esc(CITY[a.destination] || a.destination)}</b> <span class="muted small">${niceDate(a.depart_date)} to ${niceDate(a.return_date)}</span>
+          <div class="muted small">Sent ${ago(a.sent_at)}</div></div><div><b>${money(a.price)}</b></div></a>`).join("")}</div>`
+      : `<div class="card muted">None yet. Big sales don't happen every day, so quiet is normal. The closest fares are above.</div>`}
+
+    <div class="quick">
+      <a class="card" href="${base}/routes#add"><b>Add a route</b><span class="muted small">Any airport, or a whole pack</span></a>
+      <a class="card" href="/deals"><b>Everything on sale</b><span class="muted small">Across every route</span></a>
+      <a class="card" href="${base}/settings"><b>Settings</b><span class="muted small">Alerts, airlines, check-in</span></a>
+    </div>`;
+  return shell(user, base, "home", "Your Flightwatch", body, msg);
+}
+
+export async function accountFares(env, user, base, url, msg) {
+  const { fares, checkedAt } = await loadUser(env, user);
+  const sort = url.searchParams.get("sort") === "price" ? "price" : "deal";
+  const region = url.searchParams.get("region") || "all";
+  const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
+  for (const f of fares) { counts.all++; counts[f.region]++; }
+  const shown = sortFares(region === "all" ? fares : fares.filter((f) => f.region === region), sort);
+  const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="${base}/fares?region=${r}&sort=${sort}">${n} <span class="muted">${counts[r]}</span></a>`).join("");
+  const body = `
+    <h1>Your fares</h1>
+    <p class="lede">The best current fare on each of your routes, using your airlines (${esc(airlineSummary(user))}).</p>
+    <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${fares.filter((f) => f.sale).length} on sale</span></div>
+    <div class="pills">${pills}</div>
+    <div class="filters"><a class="pill${sort === "deal" ? " on" : ""}" href="${base}/fares?region=${region}">Biggest discount</a><a class="pill${sort === "price" ? " on" : ""}" href="${base}/fares?region=${region}&sort=price">Lowest price</a></div>
+    ${shown.length ? `<div class="fares">${shown.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Nothing here yet.</div>`}`;
+  return shell(user, base, "fares", "Your fares", body, msg);
+}
+
+export async function accountRoutes(env, user, base, msg) {
+  const { watches, fares } = await loadUser(env, user);
+  const lowBy = Object.fromEntries(fares.map((f) => [`${f.origin}-${f.destination}`, f]));
+  const body = `
+    <h1>Your routes <span class="muted" style="font-weight:500">${watches.length}</span></h1>
+    <p class="lede">Tap a route to change its trip length, cabin, stops or how big a drop counts as a sale.</p>
+    ${routesList(watches, base, lowBy)}
+
+    <h2 id="add">Add routes</h2>
+    <form method="post" action="${base}/add" class="card stack">
+      <input type="hidden" name="back" value="routes">
+      <div class="row">
+        <label style="max-width:110px">From <input name="origin" list="airports" value="${esc(watches[0]?.origin || DEFAULT_ORIGIN)}" required maxlength="3" class="code"></label>
+        <label>To <input name="destinations" list="airports" placeholder="FCO, LIS, ATH" required></label>
+      </div>
+      <p class="muted small" style="margin:-4px 0 0">Any 3-letter airport code works. Several at once is fine.</p>
+      ${optionFields({ cabin: "ECONOMY", min_nights: 5, max_nights: 10, months_ahead: 6, drop_pct: 30, max_price: "" })}
+      <button>Add</button>
+    </form>
+
+    <h2>Route packs</h2>
+    <p class="muted small" style="margin-top:-4px">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
+    <div class="stack">
+      ${packCard(base, "starter", "Starter routes", `${DEFAULT_ROUTES.length} popular trips to Europe, Canada and Asia`, DEFAULT_ROUTES.map(([d]) => d), watches)}
+      ${Object.entries(PACKS).map(([k, pk]) => packCard(base, k, pk.name, pk.blurb, pk.dests, watches)).join("")}
+    </div>
+    <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>`;
+  return shell(user, base, "routes", "Your routes", body, msg);
+}
+
+export async function accountSettings(env, user, base, msg) {
+  const wanted = (user.airlines || "").split(",").filter(Boolean);
+  const body = `
+    <h1>Settings</h1>
+    <h2>Email</h2>
+    <div class="card">
+      <div class="toggle"><div><b>Sale emails ${user.active ? "on" : "paused"}</b><div class="muted small">To ${esc(user.email)}, only for big sales</div></div>
+        <form method="post" action="${base}/alerts"><input type="hidden" name="back" value="settings"><button class="${user.active ? "ghost " : ""}small">${user.active ? "Pause" : "Turn on"}</button></form></div>
+      <div class="toggle"><div><b>Check-in email ${user.digest ? "on" : "off"}</b><div class="muted small">Sunday and Wednesday at 10 AM: proof it's running and the closest fares</div></div>
+        <form method="post" action="${base}/digest"><input type="hidden" name="back" value="settings"><button class="ghost small">${user.digest ? "Turn off" : "Turn on"}</button></form></div>
+    </div>
+    <h2 id="airlines">Airlines</h2>
+    ${airlineForm(user, base, wanted)}
+    <h2>This device</h2>
+    <div class="card">
+      <div class="toggle"><div><b>Your page link</b><div class="muted small">It's your login. Bookmark it, and don't share it.</div></div></div>
+      <div class="toggle"><div><b>Sign out here</b><div class="muted small">The site stops remembering you on this device. Your link still works.</div></div>
+        <a class="btn ghost small" href="/logout">Sign out</a></div>
+    </div>`;
+  return shell(user, base, "settings", "Settings", body, msg);
+}
+
+export async function loadUser(env, user) {
+  const { results: watches } = await env.DB.prepare("SELECT * FROM watches WHERE user_id = ? ORDER BY id").bind(user.id).all();
+  const { rows, checkedAt } = await latestRows(env);
+  const wanted = (user.airlines || "").split(",").filter(Boolean);
+  const active = new Set(watches.filter((w) => w.active).map((w) => `${w.origin}-${w.destination}-${w.cabin}`));
+  const fares = bestPerRoute(rows, {
+    airlines: wanted, mode: user.airline_mode || "prefer",
+    keep: (r) => active.has(`${r.origin}-${r.destination}-${r.cabin}`),
+  });
+  return { watches, fares, checkedAt, wanted };
+}
+
+function airlineForm(user, base, wanted) {
+  const chosen = new Set(wanted);
+  const mode = user.airline_mode || "prefer";
+  return `<form method="post" action="${base}/airlines" class="card stack">
+    <input type="hidden" name="back" value="settings">
+    <p class="muted small" style="margin:0">Pick the airlines you'd fly. A trip counts if any flight in it is on one of them, so Delta includes Delta plus a partner like KLM or Korean Air. Pick none for any airline.</p>
+    <div class="chips">${AIRLINES.map(([c, n]) => `<label class="chip"><input type="checkbox" name="airline" value="${c}"${chosen.has(c) ? " checked" : ""}> ${n}</label>`).join("")}</div>
+    <label class="inline"><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}> Use these, but show other airlines on routes they don't fly</label>
+    <label class="inline"><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}> Only these airlines, always</label>
+    <button>Save airlines</button>
+  </form>`;
+}
+
+function packCard(base, key, name, blurb, dests, watches) {
+  const have = new Set(watches.map((w) => w.destination));
+  const missing = dests.filter((d) => !have.has(d)).length;
+  return `<form method="post" action="${base}/pack/${key}" class="card row between nowrap" style="margin:0">
+    <input type="hidden" name="back" value="routes">
+    <div><b>${esc(name)}</b><div class="muted small">${esc(blurb)}</div>
+      <div class="small" style="margin-top:2px">${dests.slice(0, 6).map((d) => esc(CITY[d] || d)).join(", ")}${dests.length > 6 ? ` +${dests.length - 6}` : ""}</div></div>
+    ${missing ? `<button class="small">Add ${missing}</button>` : `<span class="muted small" style="white-space:nowrap">All added</span>`}
+  </form>`;
+}
+
+function routesList(watches, base, lowBy) {
+  if (!watches.length) return `<div class="card empty muted">No routes yet. Add some below, or tap "Add any missing starter routes."</div>`;
+  const order = ["europe", "canada", "asia", "latam", "caribbean", "us", "other"];
+  const names = Object.fromEntries(REGIONS);
+  const groups = {};
+  for (const w of watches) (groups[regionOf(w.destination)] ||= []).push(w);
+  return `<div class="routes">${order.filter((g) => groups[g]).map((g) => `
+    <div class="group">${names[g]} &middot; ${groups[g].length}</div>
+    ${groups[g].sort((a, b) => (CITY[a.destination] || a.destination).localeCompare(CITY[b.destination] || b.destination)).map((w) => {
+      const f = lowBy[`${w.origin}-${w.destination}`];
+      return `<details class="${w.active ? "" : "paused"}">
+        <summary><div><b>${esc(CITY[w.destination] || w.destination)}</b> <span class="muted small">${w.destination}</span>
+          <div class="muted small">${w.origin !== DEFAULT_ORIGIN ? `from ${w.origin}, ` : ""}${CABIN_NAMES[w.cabin] || w.cabin}, ${w.min_nights}-${w.max_nights} nights${w.max_stops === 0 ? ", nonstop" : w.max_stops === 1 ? ", 1 stop max" : ""}, next ${w.months_ahead} mo${w.active ? "" : " &middot; paused"}</div></div>
+          <div class="row nowrap">${f ? `<span class="${f.sale ? "badge sale" : "muted small"}">${money(f.price)}</span>` : ""}<span class="chev">&rsaquo;</span></div></summary>
+        <form method="post" action="${base}/watch/${w.id}" class="stack">
+          <input type="hidden" name="back" value="routes">
+          <a class="small" href="/r/${w.origin}-${w.destination}">Price history and every date for this route &rsaquo;</a>
+          ${optionFields(w)}
+          <div class="row">
+            <button>Save</button>
+            <button formaction="${base}/watch/${w.id}/toggle" class="ghost">${w.active ? "Pause" : "Resume"}</button>
+            <button formaction="${base}/watch/${w.id}/delete" class="danger">Remove</button>
+          </div>
+        </form>
+      </details>`;
+    }).join("")}`).join("")}</div>`;
+}
+
+function optionFields(w) {
+  return `
+    <div class="row">
+      <label>Cabin <select name="cabin">${CABINS.map((c) => `<option value="${c}"${c === w.cabin ? " selected" : ""}>${CABIN_NAMES[c]}</option>`).join("")}</select></label>
+      <label>Look ahead <select name="months_ahead">${[1, 2, 3, 4, 6, 9, 11].map((m) => `<option value="${m}"${m == w.months_ahead ? " selected" : ""}>${m} month${m > 1 ? "s" : ""}</option>`).join("")}</select></label>
+    </div>
+    <div class="row">
+      <label>Shortest trip <input name="min_nights" type="number" inputmode="numeric" min="1" max="30" value="${w.min_nights}"></label>
+      <label>Longest trip <input name="max_nights" type="number" inputmode="numeric" min="1" max="30" value="${w.max_nights}"></label>
+    </div>
+    <label>Stops <select name="max_stops">
+      <option value=""${w.max_stops == null ? " selected" : ""}>Any (up to 1 stop each way)</option>
+      <option value="0"${w.max_stops === 0 ? " selected" : ""}>Nonstop only</option>
+    </select></label>
+    <div class="row">
+      <label>Sale means at least <select name="drop_pct">${[15, 20, 25, 30, 40, 50].map((p) => `<option value="${p}"${p == w.drop_pct ? " selected" : ""}>${p}% off</option>`).join("")}</select></label>
+      <label>Or alert under <input name="max_price" type="number" inputmode="numeric" min="1" value="${w.max_price ?? ""}" placeholder="No limit"></label>
+    </div>`;
+}
+
+export function readOptions(form) {
+  const int = (k, d, lo, hi) => {
+    const v = parseInt(form.get(k), 10);
+    return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  };
+  let min = int("min_nights", 5, 1, 30), max = int("max_nights", 10, 1, 30);
+  if (min > max) [min, max] = [max, min];
+  const cabin = CABINS.includes(form.get("cabin")) ? form.get("cabin") : "ECONOMY";
+  const mp = parseInt(form.get("max_price"), 10);
+  const ms = String(form.get("max_stops") ?? "");
+  return {
+    cabin, min, max,
+    maxStops: ms === "0" ? 0 : ms === "1" ? 1 : null,
+    months: int("months_ahead", 6, 1, 11),
+    drop: int("drop_pct", 30, 5, 80),
+    maxPrice: Number.isFinite(mp) && mp > 0 ? mp : null,
+  };
+}
+
+export function packInserts(env, userId, origin, key, existing) {
+  if (key === "starter") return starterInserts(env, userId, origin, existing);
+  const pk = PACKS[key];
+  const have = new Set(existing);
+  return pk.dests.filter((d) => d !== origin && !have.has(d)).map((d) =>
+    env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)")
+      .bind(userId, origin, d, pk.nights[0], pk.nights[1]));
+}
+
+export function starterInserts(env, userId, origin, existing) {
+  const have = new Set(existing);
+  return DEFAULT_ROUTES.filter(([d]) => d !== origin && !have.has(d)).map(([d, lo, hi]) =>
+    env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)")
+      .bind(userId, origin, d, lo, hi));
+}
+
+export async function userAction(env, user, action, form) {
+  if (action === "alerts") {
+    await env.DB.prepare("UPDATE users SET active = ? WHERE id = ?").bind(user.active ? 0 : 1, user.id).run();
+    return user.active ? "Sale emails paused" : "Sale emails are back on";
+  }
+  if (action === "digest") {
+    await env.DB.prepare("UPDATE users SET digest = ? WHERE id = ?").bind(user.digest ? 0 : 1, user.id).run();
+    return user.digest ? "Check-in emails off" : "Check-in emails on";
+  }
+  if (action === "airlines") {
+    const picked = form.getAll("airline").map(String).filter((c) => AIRLINE_CODES.has(c));
+    const mode = form.get("mode") === "only" ? "only" : "prefer";
+    await env.DB.prepare("UPDATE users SET airlines = ?, airline_mode = ? WHERE id = ?")
+      .bind(picked.length ? picked.join(",") : null, mode, user.id).run();
+    return picked.length ? `Airlines saved: ${picked.map(airlineName).join(", ")}` : "Any airline now counts";
+  }
+  const { results: mine } = await env.DB.prepare("SELECT origin, destination FROM watches WHERE user_id = ?").bind(user.id).all();
+  const pm = action.match(/^(?:pack\/)?(starter|[a-z0-9]+)$/);
+  if (pm && (pm[1] === "starter" || PACKS[pm[1]])) {
+    const origin = mine[0]?.origin || DEFAULT_ORIGIN;
+    const have = mine.filter((w) => w.origin === origin).map((w) => w.destination);
+    const inserts = packInserts(env, user.id, origin, pm[1], have).slice(0, Math.max(0, MAX_ROUTES - mine.length));
+    if (!inserts.length) return mine.length >= MAX_ROUTES ? `You're at the limit of ${MAX_ROUTES} routes` : "You already have all of those";
+    await env.DB.batch(inserts);
+    return `Added ${inserts.length} route${inserts.length > 1 ? "s" : ""}`;
+  }
+  if (action === "add") {
+    const origin = code(form.get("origin"));
+    const dests = (form.get("destinations") || "").toString().split(/[\s,]+/).map(code).filter(Boolean);
+    if (!origin || dests.length === 0) return "Use 3-letter airport codes, like ATL or FCO";
+    const o = readOptions(form);
+    const have = new Set(mine.map((w) => `${w.origin}-${w.destination}`));
+    const adding = [...new Set(dests)].filter((d) => d !== origin && !have.has(`${origin}-${d}`))
+      .slice(0, Math.max(0, MAX_ROUTES - mine.length));
+    if (adding.length === 0) return mine.length >= MAX_ROUTES ? `You're at the limit of ${MAX_ROUTES} routes. Remove one first.` : "You're already watching those";
+    await env.DB.batch(adding.map((d) =>
+      env.DB.prepare(`INSERT INTO watches (user_id, origin, destination, cabin, min_nights, max_nights, months_ahead, drop_pct, max_price, max_stops)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(user.id, origin, d, o.cabin, o.min, o.max, o.months, o.drop, o.maxPrice, o.maxStops)));
+    return `Added ${adding.map((d) => CITY[d] || d).join(", ")}`;
+  }
+  const m = action.match(/^watch\/(\d+)(?:\/(toggle|delete))?$/);
+  if (m) {
+    const id = m[1];
+    const w = await env.DB.prepare("SELECT * FROM watches WHERE id = ? AND user_id = ?").bind(id, user.id).first();
+    if (!w) return "That route isn't yours";
+    const label = CITY[w.destination] || w.destination;
+    if (m[2] === "toggle") {
+      await env.DB.prepare("UPDATE watches SET active = ? WHERE id = ?").bind(w.active ? 0 : 1, id).run();
+      return `${label} ${w.active ? "paused" : "resumed"}`;
+    }
+    if (m[2] === "delete") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM alerts WHERE watch_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM watches WHERE id = ?").bind(id),
+      ]);
+      return `Removed ${label}`;
+    }
+    const o = readOptions(form);
+    await env.DB.prepare(`UPDATE watches SET cabin = ?, min_nights = ?, max_nights = ?, months_ahead = ?, drop_pct = ?, max_price = ?, max_stops = ? WHERE id = ?`)
+      .bind(o.cabin, o.min, o.max, o.months, o.drop, o.maxPrice, o.maxStops, id).run();
+    return `Saved ${label}`;
+  }
+  return "Unknown action";
+}

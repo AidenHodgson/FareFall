@@ -1,91 +1,169 @@
-// Landing page: what Flightwatch is, live deals, how it works, sign-up, FAQ.
+// Public pages: landing, deals, how it works. Browsing never needs an account.
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
-import { CITY, DEFAULT_ROUTES, PACKS, SIGNUP_ORIGINS } from "./data.js";
-import { ago, esc, page } from "./ui.js";
+import { CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS } from "./data.js";
+import { ago, esc, money, page } from "./ui.js";
 
-export async function landingPage(env, url) {
+async function liveData(env) {
   const { rows, checkedAt } = await latestRows(env);
   const fares = sortFares(bestPerRoute(rows), "deal");
-  const sales = fares.filter((f) => f.sale);
-  const top = (sales.length >= 3 ? sales : fares).slice(0, 6);
-  const week = await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM prices WHERE checked_at >= datetime('now', '-7 days')) AS fares,
-            (SELECT COUNT(DISTINCT watch_id || depart_date) FROM alerts WHERE sent_at >= datetime('now', '-7 days')) AS deals,
-            (SELECT value FROM settings WHERE key = 'signups_open') AS open`
-  ).first();
-  const open = week?.open !== "0";
-  const msg = url.searchParams.get("m");
+  return { fares, checkedAt, sales: fares.filter((f) => f.sale) };
+}
+
+function regionTiles(fares) {
+  const names = Object.fromEntries(REGIONS);
+  const by = {};
+  for (const f of fares) (by[f.region] ||= []).push(f);
+  return Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([r, list]) => {
+    const low = Math.min(...list.map((f) => f.price));
+    const sale = list.filter((f) => f.sale).length;
+    return `<a class="region" href="/fares?region=${r}&sort=price"><b>${names[r] || r}</b>
+      <span class="muted small">Round trips from</span><span class="from">${money(low)}</span>
+      <span class="small ${sale ? "salecolor" : "muted"}">${sale ? `${sale} on sale` : `${list.length} routes`}</span></a>`;
+  }).join("");
+}
+
+function signupBlock(open, msg) {
   const homes = SIGNUP_ORIGINS.map((c) => CITY[c] || c).join(", ");
-
-  const body = `
-    <section class="hero">
-      <div class="eyebrow">Free flight sale alerts</div>
-      <h1 class="display">Big flight sales from ${esc(homes)}, straight to your inbox.</h1>
-      <p class="lede big">Flightwatch checks Google Flights several times a day across ${fares.length || DEFAULT_ROUTES.length}+ routes and only emails you when a fare drops way below normal. No ads, no spam, no paid plan.</p>
-      <div class="row"><a class="btn big" href="#signup">Get free alerts</a><a class="btn big ghost" href="/fares">See today's fares</a></div>
-      <div class="stats">
-        <div><b>${fares.length || "-"}</b><span>routes watched</span></div>
-        <div><b>${(week?.fares || 0).toLocaleString("en-US")}</b><span>fares checked this week</span></div>
-        <div><b>${sales.length}</b><span>on sale right now</span></div>
-      </div>
-    </section>
-
-    <div class="row between" style="margin-top:34px"><h2 style="margin:0">${sales.length >= 3 ? "On sale right now" : "Best fares right now"}</h2><a class="small" href="/fares">All ${fares.length} &rsaquo;</a></div>
-    <p class="muted small" style="margin:4px 0 0">Updated ${ago(checkedAt)}. Compared to Google's typical price for the same trip.</p>
-    <div class="fares">${top.map((f) => fareCard(f)).join("") || `<div class="card empty muted">The first check fills this in.</div>`}</div>
-
-    <h2 style="margin-top:42px">How it works</h2>
-    <div class="steps">
-      <div class="card"><div class="num">1</div><b>Pick your routes</b><p class="muted">Start with ${DEFAULT_ROUTES.length} popular trips to Europe, Canada and Asia, then add beach trips, U.S. cities or any airport you want.</p></div>
-      <div class="card"><div class="num">2</div><b>We watch the prices</b><p class="muted">Every few hours Flightwatch checks Google Flights across months of dates and compares each fare to Google's own typical price for that exact trip.</p></div>
-      <div class="card"><div class="num">3</div><b>You hear about real sales</b><p class="muted">Only when a fare is below the usual range, at least 30% off and saves $150 or more. Each email shows when the sale runs and links every sale date.</p></div>
-    </div>
-
-    <h2 style="margin-top:42px">What you get</h2>
-    <div class="features">
-      <div><b>Real sales only</b><span class="muted">Big drops, not "kind of cheap." Most weeks are quiet, and that's the point.</span></div>
-      <div><b>Your airlines</b><span class="muted">Only fly Delta? Pick it, and partners like KLM or Korean Air count too.</span></div>
-      <div><b>Nonstop if you want</b><span class="muted">Skip the layovers on any route.</span></div>
-      <div><b>Book or wait</b><span class="muted">Every route has a 60-day price chart and a plain call: good time to book, rising, or dropping.</span></div>
-      <div><b>When the sale runs</b><span class="muted">"February only" or "most of spring," with a link for every date.</span></div>
-      <div><b>A twice-a-week check-in</b><span class="muted">Optional. Proof it's working and the fares that came closest.</span></div>
-    </div>
-
-    <section id="signup" class="card signup">
+  return `<section id="signup" class="card signup">
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
-      <h2 style="margin-top:0">Get free alerts</h2>
+      <h2 style="margin-top:0">Get free sale alerts</h2>
       ${open ? `
-      <p class="muted" style="margin-top:0">We'll email you a link to confirm. That link is also how you get back to your page, so there's no password.</p>
+      <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means Flightwatch emails you when a route you care about goes on sale. No password: we email you a link that works as your login.</p>
       <form method="post" action="/signup" class="stack">
         <div class="row">
           <label>First name <input name="name" required maxlength="40" autocomplete="given-name"></label>
           <label>Email <input name="email" type="email" required maxlength="120" autocomplete="email"></label>
         </div>
         <label>Home airport <select name="origin">${SIGNUP_ORIGINS.map((c) => `<option value="${c}">${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
-        <fieldset class="packs"><legend>Also watch <span class="muted small">(optional, you can change this later)</span></legend>
+        <fieldset class="packs"><legend>You'll start with ${DEFAULT_ROUTES.length} routes to Europe, Canada and Asia. Also watch:</legend>
           ${Object.entries(PACKS).map(([k, p]) => `<label class="inline"><input type="checkbox" name="pack" value="${k}"> <span><b>${p.name}</b> <span class="muted small">${p.blurb}</span></span></label>`).join("")}
         </fieldset>
-        <label class="inline"><input type="checkbox" name="digest" value="1" checked> Send me a short check-in Sunday and Wednesday mornings</label>
+        <label class="inline"><input type="checkbox" name="digest" value="1" checked> Also send a short check-in Sunday and Wednesday mornings</label>
         <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
         <button class="big">Sign up free</button>
-        <p class="muted small" style="margin:0">Home airports open right now: ${esc(homes)}. More coming.</p>
-      </form>` : `<p class="muted">Sign-ups are closed for the moment. Check back soon.</p>`}
-      <details class="lost"><summary class="small">Already signed up and lost your link?</summary>
+        <p class="muted small" style="margin:0">Home airports open right now: ${esc(homes)}. You can change everything later.</p>
+      </form>` : `<p class="muted">Sign-ups are closed for the moment. Everything else is still free to browse.</p>`}
+      <details class="lost"><summary class="small">Already signed up? Get your link</summary>
         <form method="post" action="/link" class="row" style="margin-top:10px">
           <input name="email" type="email" required placeholder="you@example.com" style="flex:1;min-width:200px">
           <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
           <button class="ghost">Email me my link</button>
         </form></details>
+    </section>`;
+}
+
+export async function landingPage(env, url, me) {
+  const { fares, checkedAt, sales } = await liveData(env);
+  const week = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM prices WHERE checked_at >= datetime('now', '-7 days')) AS fares,
+            (SELECT value FROM settings WHERE key = 'signups_open') AS open`
+  ).first();
+  const feature = sales[0] || fares[0];
+  const preview = (sales.length >= 3 ? sales : fares).slice(1, 7);
+  const homes = SIGNUP_ORIGINS.map((c) => CITY[c] || c).join(", ");
+
+  const body = `
+    ${me ? `<div class="note row between"><span>Welcome back, ${esc(me.name)}.</span><a href="/u/${me.token}">Go to your page &rsaquo;</a></div>` : ""}
+    <section class="hero hero-grid">
+      <div>
+        <div class="eyebrow">Free flight sale alerts from ${esc(homes)}</div>
+        <h1 class="display">Catch the big flight sales without hunting for them.</h1>
+        <p class="lede big">Flightwatch checks Google Flights every few hours across ${fares.length} routes and months of dates, and compares every fare to its normal price. Browse it all free, no account needed. Sign up only if you want an email when a sale hits.</p>
+        <div class="row"><a class="btn big" href="/deals">See today's deals</a><a class="btn big ghost" href="#signup">Get free alerts</a></div>
+        <div class="stats">
+          <div><b>${sales.length}</b><span>on sale right now</span></div>
+          <div><b>${fares.length}</b><span>routes watched</span></div>
+          <div><b>${(week?.fares || 0).toLocaleString("en-US")}</b><span>fares checked this week</span></div>
+        </div>
+      </div>
+      ${feature ? `<div><div class="muted small" style="margin-bottom:6px">${feature.sale ? "Biggest sale right now" : "Best deal right now"} &middot; updated ${ago(checkedAt)}</div>${fareCard(feature)}</div>` : ""}
     </section>
 
-    <h2 style="margin-top:42px">Questions</h2>
+    <h2 style="margin-top:44px">Browse by region</h2>
+    <div class="regions">${regionTiles(fares)}</div>
+
+    <div class="row between" style="margin-top:40px"><h2 style="margin:0">${sales.length >= 3 ? "More on sale" : "More good fares"}</h2><a class="small" href="/deals">All deals &rsaquo;</a></div>
+    <div class="fares">${preview.map((f) => fareCard(f)).join("")}</div>
+
+    <h2 style="margin-top:44px">How it works</h2>
+    <div class="steps">
+      <div class="card"><div class="num">1</div><b>Watching ${fares.length} routes</b><p class="muted">Europe, Asia, Canada, beaches and more, across departure dates for the next several months.</p></div>
+      <div class="card"><div class="num">2</div><b>Compared to normal</b><p class="muted">Each fare is checked against Google's typical price and 60-day history for that exact trip.</p></div>
+      <div class="card"><div class="num">3</div><b>Only real sales</b><p class="muted">Below the usual range, 30%+ off and $150+ saved. That's the bar for an email.</p></div>
+    </div>
+    <p style="margin-top:12px"><a href="/how">More on how it works &rsaquo;</a></p>
+
+    ${me ? "" : signupBlock(week?.open !== "0", url.searchParams.get("m"))}`;
+  return page("Flightwatch: free flight sale alerts", body, {
+    wide: true, me, active: "",
+    description: "Free flight sale alerts. Flightwatch checks Google Flights every few hours and shows which fares are way below normal. Browse free, no account needed.",
+  });
+}
+
+export async function dealsPage(env, url, me) {
+  const { fares, checkedAt, sales } = await liveData(env);
+  const region = url.searchParams.get("region") || "all";
+  const inRegion = (f) => region === "all" || f.region === region;
+  const close = fares.filter((f) => !f.sale && f.pct >= 15);
+  const counts = {};
+  for (const f of [...sales, ...close]) counts[f.region] = (counts[f.region] || 0) + 1;
+  const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals${r === "all" ? "" : `?region=${r}`}">${n}</a>`).join("");
+  const s = sales.filter(inRegion), c = close.filter(inRegion);
+  const body = `
+    <h1>Deals</h1>
+    <p class="lede">Every route that's on sale right now, then the ones getting close. Updated ${ago(checkedAt)}. Tap a deal for its price history and every date.</p>
+    <div class="pills">${pills}</div>
+    <h2>On sale <span class="muted" style="font-weight:500">${s.length}</span></h2>
+    <p class="muted small" style="margin-top:-4px">Below the usual range, at least 30% under the typical price, and $150+ saved.</p>
+    ${s.length ? `<div class="fares">${s.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Nothing on sale here right now. Sales come and go fast, so check back.</div>`}
+    <h2 style="margin-top:34px">Getting close <span class="muted" style="font-weight:500">${c.length}</span></h2>
+    <p class="muted small" style="margin-top:-4px">15% or more under the typical price, but not a full sale.</p>
+    ${c.length ? `<div class="fares">${c.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">None right now.</div>`}
+    ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Get these in your inbox</b>
+      <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/#signup">Get free alerts</a></div>`}`;
+  return page("Deals: Flightwatch", body, { wide: true, me, active: "deals", description: "Flights on sale right now from Atlanta, compared to Google's typical price." });
+}
+
+export async function aboutPage(env, me) {
+  const { fares } = await liveData(env);
+  const body = `
+    <h1>How Flightwatch works</h1>
+    <p class="lede">A free, automatic way to catch big flight sales. Built as a side project, open source, no ads.</p>
+
+    <h2>What it watches</h2>
+    <p>${fares.length} round-trip routes from Atlanta right now: Europe, Asia, Canada, beaches, U.S. cities and farther away. For each route it checks a departure date about every 10 days across the next 6 months, and rotates between short, medium and long trips so every trip length gets covered.</p>
+
+    <h2>How it decides what's a sale</h2>
+    <p>Every Google Flights search comes with Google's own read on that exact trip: a typical price, a usual price range and 60 days of price history. A fare counts as a sale only when it's:</p>
+    <ul class="list">
+      <li>below the usual price range,</li>
+      <li>at least 30% under the typical price, and</li>
+      <li>at least $150 cheaper than typical.</li>
+    </ul>
+    <p>That bar is high on purpose. Most weeks are quiet, so when you get an email it means something.</p>
+
+    <h2>Book now or wait</h2>
+    <p>Every route page shows the 60-day price chart for the cheapest dates and a plain call: lowest in 60 days, good time to book, prices rising, dropping lately, or steady. It also shows the average price of every date checked, so you can see how far below normal a sale really is.</p>
+
+    <h2>What you get with a free account</h2>
+    <ul class="list">
+      <li>An email when one of your routes goes on sale, with when the sale runs and a link for every sale date.</li>
+      <li>Pick your routes, airlines (partners count too), nonstop only, trip lengths and how big a drop counts.</li>
+      <li>An optional check-in Sunday and Wednesday mornings with the fares that came closest.</li>
+      <li>No password. Your private link is your login, and you can have it emailed again anytime.</li>
+    </ul>
+
+    <h2>Questions</h2>
     <div class="faq">
-      <details><summary>Is it really free?</summary><p>Yes. It's a side project that runs on free tools. No ads, and your email is only used for Flightwatch.</p></details>
-      <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Flightwatch is automatic: it watches the routes you pick and uses Google's own price data to spot big drops. It won't catch award (points) deals.</p></details>
-      <details><summary>What counts as a sale?</summary><p>A fare below Google's usual price range for that exact trip, at least 30% under its typical price, and saving at least $150. You can make that stricter or looser per route.</p></details>
-      <details><summary>How often does it check?</summary><p>About every 3 hours, across departure dates for the next several months. Sales can vanish within hours, so book quickly when you get one.</p></details>
-      <details><summary>Do I book through Flightwatch?</summary><p>No. Every link opens Google Flights for those exact dates, and you book directly with the airline.</p></details>
-      <details><summary>How do I stop the emails?</summary><p>Every email has a link to your page, where you can pause alerts or remove routes.</p></details>
-    </div>`;
-  return page("Flightwatch: free flight sale alerts", body, { wide: true, nav: `<a href="/fares">Fares</a><a href="#signup" class="on">Sign up</a>` });
+      <details><summary>Do I need an account?</summary><p>No. Deals, all fares and every route page are free to browse. An account only adds email alerts.</p></details>
+      <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Flightwatch is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
+      <details><summary>Do I book through Flightwatch?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
+      <details><summary>How fresh are the prices?</summary><p>Checked about every 3 hours. Sale fares can disappear within hours, so check soon when you see one.</p></details>
+      <details><summary>Which home airports work?</summary><p>Atlanta for now. More may come.</p></details>
+      <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
+    </div>
+    ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Ready for sale alerts?</b>
+      <p class="muted small" style="margin:6px 0 12px">Free, takes 30 seconds, no password.</p><a class="btn" href="/#signup">Sign up free</a></div>`}`;
+  return page("How it works: Flightwatch", body, { me, active: "how", description: "How Flightwatch finds big flight sales using Google's typical prices and 60-day history." });
 }

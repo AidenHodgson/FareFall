@@ -101,11 +101,18 @@ Sale alerts can start from the first run, since Google supplies each trip's typi
 
 ## The website
 
-- **`/`** is the landing page: what Flightwatch is, the best live deals, how it works, sign-up and FAQ.
-- **`/fares`** is a public board of the best current fare on every route being watched, compared to Google's typical price. Filter by region and airline, sort by biggest discount or lowest price.
-- **`/r/ATL-DUB`** is one route: the best deal now, a "book now or wait" call, Google's 60-day price chart for the cheapest dates, and every departure date checked with its own Google Flights link.
-- **`/u/<token>`** is each person's page: the best fares on their own routes at the top, then their alerts, airlines and routes (grouped by region).
-- **`/u/<token>/fares`** lists every route they watch, best fare first.
+Everything public is free to browse with no account:
+
+- **`/`** landing page: the biggest sale right now, regions with their lowest fares, more deals, how it works, and optional sign-up.
+- **`/deals`** every route on sale right now, then the ones getting close (15%+ off).
+- **`/fares`** the best current fare on every route, with region and airline filters.
+- **`/r/ATL-DUB`** one route: best deal, book-or-wait call, Google's 60-day price chart, the average of all dates checked, and every date with its own Google Flights link.
+- **`/how`** how it works and FAQ.
+
+With an account (your private link is your login, and the site remembers you on that device):
+
+- **`/u/<token>`** home: what Flightwatch is looking for on your behalf, your best fares, and sale emails you've gotten.
+- **`/u/<token>/fares`**, **`/routes`** (edit, add, route packs) and **`/settings`** (email, airlines, sign out on this device).
 
 ## Sign-up
 

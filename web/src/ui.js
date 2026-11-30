@@ -24,19 +24,31 @@ export function redirect(to) {
   return new Response(null, { status: 303, headers: { Location: to } });
 }
 
-export function page(title, body, { status = 200, nav = "", wide = false } = {}) {
+// me: the signed-in person on this device (from the cookie), or null.
+// active: which nav item to highlight: deals | fares | how | you | signup
+export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "" } = {}) {
+  const link = (key, href, label, cls = "") => `<a href="${href}" class="${[active === key ? "on" : "", cls].join(" ").trim()}">${label}</a>`;
+  const nav = [
+    link("deals", "/deals", "Deals"),
+    link("fares", "/fares", "Fares"),
+    link("how", "/how", "How it works", "wide-only"),
+    me ? link("you", `/u/${me.token}`, `<span class="wide-only">Your page</span><span class="narrow-only">You</span>`, "you") : link("signup", "/#signup", "Sign up", "you"),
+  ].join("");
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+${description ? `<meta name="description" content="${esc(description)}">` : ""}
 <title>${esc(title)}</title><style>${CSS}</style>
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.dataset.theme)}catch(e){}}</script></head>
 <body><main class="${wide ? "wide" : ""}">
 <header class="top"><a href="/" class="logo"><span class="plane">&#9992;</span> Flightwatch</a><nav>${nav}<button class="theme" onclick="flipTheme()" aria-label="Switch light or dark mode" title="Light or dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9A7 7 0 0 1 12 3z" fill="currentColor"/></svg></button></nav></header>
 ${body}
-<footer class="muted small">Prices from Google Flights. Fares change fast, so check before you book.
-Open source on <a href="https://github.com/AidenHodgson/Flightwatch">GitHub</a>.</footer>
+<footer class="muted small">
+  <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/#signup">Sign up free</a>`}</div>
+  Prices from Google Flights. Fares change fast, so check before you book. Free and
+  open source on <a href="https://github.com/AidenHodgson/Flightwatch">GitHub</a>.</footer>
 </main></body></html>`,
-    { status, headers: { "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer" } });
+    { status, headers: { "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer", ...headers } });
 }
 
 const CSS = `
@@ -49,7 +61,7 @@ main{max-width:600px;margin:0 auto;padding:16px 16px 48px}main.wide{max-width:98
 a{color:var(--link);text-underline-offset:2px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 .logo{font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;letter-spacing:-.01em}.plane{color:var(--muted)}
-nav{display:flex;gap:6px}nav a{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:999px}
+nav{display:flex;gap:4px}nav a{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:999px}
 nav a.on{background:var(--ink);color:var(--bg)}
 nav{align-items:center}.theme{background:transparent;border:1px solid var(--line);color:var(--muted);padding:6px 8px;border-radius:999px;display:flex;line-height:0}
 h1{font-size:28px;line-height:1.15;margin:4px 0 6px;letter-spacing:-.02em}h2{font-size:18px;margin:30px 0 10px;letter-spacing:-.01em}
@@ -67,7 +79,30 @@ button,.btn{font:inherit;font-weight:600;padding:10px 16px;border-radius:10px;bo
 button.ghost,.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}button.danger{border-color:var(--danger);color:var(--danger);background:transparent}
 button.small,.btn.small{padding:6px 12px;font-size:13px}
 .note{background:var(--soft);color:var(--ink);padding:10px 14px;border-radius:12px;margin:0 0 14px;font-weight:500}
-footer{margin-top:40px;line-height:1.6}
+footer{margin-top:48px;line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
+.foot-links{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}.foot-links a{color:var(--ink);text-decoration:none;font-weight:600}
+nav a.you{border:1px solid var(--line);color:var(--ink)}nav a.you.on{border-color:var(--ink);color:var(--bg)}
+.logo,nav a{white-space:nowrap}.narrow-only{display:none}
+@media (max-width:520px){.wide-only{display:none}.narrow-only{display:inline}nav a{padding:6px 9px;font-size:14px}.logo{font-size:16px}.top{gap:8px}}
+.subnav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-6px 0 18px;overflow-x:auto}
+.subnav a{padding:10px 12px;font-weight:600;font-size:15px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
+.pill-status{font-weight:700;padding:2px 10px;border-radius:999px;font-size:13px}
+.pill-status.on{background:var(--sale-soft);color:var(--sale)}.pill-status.off{background:var(--warn-soft);color:var(--warn)}
+.looking dl{display:grid;grid-template-columns:110px 1fr;gap:10px 14px;margin:12px 0 0}.looking dt{color:var(--muted);font-size:14px}
+.looking dd{margin:0;font-size:15px}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink)}
+@media (max-width:520px){.looking dl{grid-template-columns:1fr;gap:2px}.looking dd{margin-bottom:10px}}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:26px}
+.quick .card{margin:0;display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink)}
+.regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.region{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:2px}
+.region b{font-size:17px}.region .from{font-size:22px;font-weight:800;letter-spacing:-.02em}.region:hover{border-color:var(--muted)}
+.feature-deal{margin-top:22px}
+.hero-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:center}
+@media (max-width:820px){.hero-grid{grid-template-columns:1fr}}
+.list{padding-left:20px;line-height:1.7}.list li{margin:2px 0}
+.nobadge{font-size:13px;color:var(--muted);margin-top:12px}
 /* filters */
 .pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
 .pills::-webkit-scrollbar{display:none}

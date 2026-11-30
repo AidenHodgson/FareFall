@@ -3,14 +3,14 @@ import { fareFor, flightsUrl } from "./board.js";
 import { AIRLINES, AIRLINE_CODES, CITY, airlineName } from "./data.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 
-export async function routePage(env, url, origin, dest, nav = "") {
+export async function routePage(env, url, origin, dest, me = null) {
   const cabin = "ECONOMY";
   const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
   const last = await env.DB.prepare(
     "SELECT MAX(checked_at) AS t FROM prices WHERE origin = ? AND destination = ? AND cabin = ?"
   ).bind(origin, dest, cabin).first();
   if (!last?.t) {
-    return page("Route not found", `<h1>No fares yet</h1><p class="lede">Flightwatch isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, nav });
+    return page("Route not found", `<h1>No fares yet</h1><p class="lede">Flightwatch isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
   const { results: rows } = await env.DB.prepare(
     `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-3 hours')
@@ -76,12 +76,12 @@ export async function routePage(env, url, origin, dest, nav = "") {
           <div class="small ${f.sale ? "salecolor" : "muted"}">${avg ? (f.price < avg ? `${money(avg - f.price)} under avg` : f.price > avg ? `${money(f.price - avg)} over avg` : "average") : ""}</div></div>
       </a>`).join("")}
     </div>
-    <div class="card" style="margin-top:22px;text-align:center">
+    ${me ? "" : `<div class="card" style="margin-top:22px;text-align:center">
       <b>Want an email when this route goes on sale?</b>
-      <p class="muted small" style="margin:6px 0 12px">Flightwatch is free. It only emails you for big sales.</p>
+      <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales. No account needed to browse.</p>
       <a class="btn" href="/#signup">Get free alerts</a>
-    </div>`;
-  return page(`${from} to ${to}: Flightwatch`, body, { nav });
+    </div>`}`;
+  return page(`${from} to ${to}: Flightwatch`, body, { me, active: "fares", description: `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.` });
 }
 
 function who(f) {
