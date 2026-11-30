@@ -1,5 +1,6 @@
 """Price lookups through the open-source fli Google Flights scraper."""
 import logging
+import random
 import time
 from datetime import date, timedelta
 
@@ -33,8 +34,9 @@ def sample_departures(months_ahead, every_days=10, start_days=14, today=None):
 
 
 class PriceChecker:
-    def __init__(self):
+    def __init__(self, pause=(0.4, 1.0)):
         self.client = SearchDates()  # only used for its HTTP client and rate limits
+        self.pause = pause           # randomized gap between searches, to keep a gentle pace
 
     def check(self, origin, destination, cabin, depart, nights):
         """Cheapest round trip for one departure date, plus Google's price insights.
@@ -66,6 +68,8 @@ class PriceChecker:
             to_date=depart.isoformat(),
             duration=nights,
         )
+        if self.pause:
+            time.sleep(random.uniform(*self.pause))
         url = page_url(build_tfs(filters, travel_dates=[depart.isoformat(), ret.isoformat()]), "USD")
         payload = None
         for attempt in range(3):

@@ -125,15 +125,19 @@ Home airports: the 25 in `SIGNUP_ORIGINS` (web/src/data.js), changeable later in
 
 Limits: 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
 
-## On-time checks
+## How checks scale
 
-GitHub's free schedule often runs late or skips runs, so the Worker has its own cron (every 3 hours, in `web/wrangler.toml`) that starts the check through the same token. GitHub's schedule stays on as a backup, and a check skips itself if another started in the last 100 minutes. The admin page shows the last trigger and has a "Run a price check now" button.
+Runs are small and frequent instead of big and rare. Cloudflare starts one at 5 past every hour (GitHub's own schedule every 3 hours is a backup, and a run skips itself if another started in the last 40 minutes). Each run:
 
-Each run checks one trip length per route and rotates through the middle, shortest and longest length, so all three get covered every 9 hours without making a run longer. With more than 60 unique routes it checks every 14th day instead of every 10th.
+1. **Radar scan.** One Google Flights Explore request returns rough prices from an airport to dozens of destinations in a region, so a single request covers every watched route from that airport to, say, Europe. Each run scans 3 departure dates per airport and region, rotating through the next 6 months. Explore's prices aren't real round-trip fares (they run 30 to 45% low), so they're never shown or emailed. They're only compared with that route's own Explore prices from the last week: a drop of 20% or more flags the route.
+2. **Full checks.** Flagged routes get a full check right away (up to 15). Then about 25 more routes, picked by how long since their last full check times how many people watch them, so popular routes stay fresh and nobody's route goes stale. A route isn't fully re-checked within 2 hours unless the radar flags it.
+3. **Gentle pacing.** Searches are spaced out with a random 0.4 to 1 second pause (1 to 2 seconds for Explore), and Google slow-downs get backed off and retried.
 
-## Nearby airports
+The full check is what decides sales, using Google's typical price and range for the exact trip. `route_state` records when each route was last fully checked and why.
 
-In settings, people can pick airports within driving distance of home (the list per home airport, with drive hours, is in `flightwatch/nearby.py` and `web/src/data.js`). Flightwatch then watches all their routes from those airports too. A nearby fare is only sent when it's a real sale on its own and at least $150 (or $100, $200, $300) cheaper than the best fare from home to the same place, and each destination appears once per email, whichever airport is cheapest. Emails label it "Nearby airport" with the drive time and the savings.
+Each run checks one trip length per route and rotates through the middle, shortest and longest length. With more than 60 unique routes it checks every 14th day instead of every 10th.
+
+Tuning (env vars or the constants at the top of `flightwatch/main.py` and `flightwatch/radar.py`): `ROUTES_PER_RUN`, `RADAR=0` to turn the radar off, `SAMPLE_EVERY_DAYS`.
 
 ## Airlines
 

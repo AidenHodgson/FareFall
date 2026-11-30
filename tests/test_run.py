@@ -258,23 +258,50 @@ def test_outbox_sends_welcome_and_link(monkeypatch):
     assert outbox.run(db) == 0  # not sent twice
 
 
-def test_routes_take_turns_when_there_are_many(monkeypatch):
+def test_routes_rotate_by_priority(monkeypatch):
     db = FakeD1()
     db.execute("INSERT INTO users (name, email) VALUES ('A', 'a@x.com')")
     for d in ("FRA", "LHR", "CDG", "DUB"):
         db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
-    seen = set()
+    seen = []
 
     class Spy(FakeChecker):
         def check(self, origin, dest, *a):
-            seen.add(dest)
+            seen.append(dest)
             return super().check(origin, dest, *a)
-    monkeypatch.setattr(main, "MAX_ROUTES_PER_RUN", 2)
+    monkeypatch.setattr(main, "ROUTES_PER_RUN", 2)
+    monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 2)
     monkeypatch.setattr(main, "D1", lambda: db)
     monkeypatch.setattr(main, "PriceChecker", lambda: Spy(900, 768, 580))
     monkeypatch.setattr(main.mailer, "send", lambda *a: None)
     main.run()
-    assert len(seen) == 2  # half the routes this run, the other half next run
+    first = set(seen); seen.clear()
+    main.run()  # the two just checked are fresh, so the other two go next
+    assert len(first) == 2 and set(seen) == {"FRA", "LHR", "CDG", "DUB"} - first
+
+
+def test_radar_flag_jumps_the_queue(monkeypatch):
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('A', 'a@x.com')")
+    for d in ("FRA", "LHR", "CDG", "DUB"):
+        db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
+        db.execute("INSERT INTO route_state (origin, destination, cabin, last_full) VALUES ('ATL', ?, 'ECONOMY', datetime('now', '-1 hour'))", [d])
+    seen = []
+
+    class Spy(FakeChecker):
+        def check(self, origin, dest, *a):
+            seen.append(dest)
+            return super().check(origin, dest, *a)
+    monkeypatch.setenv("RADAR", "1")
+    monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 2)
+    monkeypatch.setattr(main.radar, "run_scan", lambda db, routes, slot: {("ATL", "DUB"): "radar: cheap"})
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main, "PriceChecker", lambda: Spy(900, 768, 580))
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    main.run()
+    # everything was checked an hour ago, so only the flagged route gets a full check
+    assert set(seen) == {"DUB"}
+    assert db.query("SELECT last_reason FROM route_state WHERE destination = 'DUB'")[0]["last_reason"] == "radar: cheap"
 
 
 class ByOrigin:

@@ -12,13 +12,16 @@ import os
 import time
 from datetime import date, timedelta
 
-from . import airlines, deals, github_alert, mailer, nearby, notify, outbox, trend, window
+from . import airlines, deals, github_alert, mailer, nearby, notify, outbox, radar, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
 log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
-MAX_ROUTES_PER_RUN = 120  # about 30 to 40 minutes of searches
+ROUTES_PER_RUN = 25       # full checks per run (runs are about hourly), about 6 to 8 minutes
+MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
+MIN_HOURS_BETWEEN = 2     # don't fully re-check a route more often than this unless flagged
+SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
 
 
 def load_watches(db):
@@ -162,6 +165,11 @@ class DryRunDB:
         self.query(sql, params)
 
 
+def _ts(text):
+    from datetime import datetime, timezone
+    return datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+
+
 def home_low(db, route_low, origin, dest, cabin):
     """Cheapest fare from home to this destination: this run if checked, else the latest saved."""
     if (origin, dest, cabin) in route_low:
@@ -216,7 +224,7 @@ def run(test=False, dry_run=False):
     # Skip if another check started recently so the two don't double up.
     if not test and not dry_run and not os.environ.get("FORCE_CHECK"):
         last = db.query("SELECT value FROM settings WHERE key = 'check_started' AND "
-                        "value >= datetime('now', '-100 minutes')")
+                        "value >= datetime('now', '-40 minutes')")
         if last:
             log.info("A check already started at %s UTC. Skipping this one.", last[0]["value"])
             return
@@ -244,19 +252,35 @@ def run(test=False, dry_run=False):
     groups = {}
     for w in expanded:
         groups.setdefault(route_key(w), []).append(w)
-    # Keep a run to a reasonable number of Google searches as more people and home
-    # airports join: space dates out, and past MAX_ROUTES_PER_RUN check the routes in
-    # turns (each route every 2nd or 3rd run) instead of making one run hours long.
+    # Pick this run's routes. Runs are small and frequent (about hourly):
+    #  1. the radar (cheap Explore scan) flags routes that suddenly look cheap; those go first
+    #  2. then routes by priority: how long since their last full check, times how many watch it
     total = len(groups)
     if not os.environ.get("SAMPLE_EVERY_DAYS"):
-        every = 10 if total <= 60 else 14 if total <= 150 else 21
-    turns = max(1, -(-total // MAX_ROUTES_PER_RUN))
-    if turns > 1:
-        slot = int(time.time() // (3 * 3600)) % turns
-        keys = sorted(groups)
-        groups = {k: groups[k] for i, k in enumerate(keys) if i % turns == slot}
-    log.info("%d people watching %d unique routes; checking %d this run (turn %d of %d), a date every %d days",
-             len({w['user_id'] for w in watches}), total, len(groups), (slot + 1) if turns > 1 else 1, turns, every)
+        every = 10 if total <= 60 else 14
+    slot = int(time.time() // 3600)
+    flagged = {}
+    if os.environ.get("RADAR", "1") != "0" and not dry_run:
+        try:
+            flagged = radar.run_scan(db, {(k[0], k[1]) for k in groups}, slot)
+        except Exception as e:
+            log.warning("radar failed, carrying on with the regular checks: %s", e)
+    last_full = {(r["origin"], r["destination"], r["cabin"]): r["last_full"]
+                 for r in db.query("SELECT origin, destination, cabin, last_full FROM route_state")}
+
+    def priority(key):
+        last = last_full.get(key[:3])
+        hours = 1000 if not last else max(0.5, (time.time() - _ts(last)) / 3600)
+        return hours * (1 + 0.5 * (len({w["user_id"] for w in groups[key]}) - 1))
+
+    urgent = [k for k in groups if (k[0], k[1]) in flagged][:MAX_RADAR_PER_RUN]
+    rest = sorted((k for k in groups if k not in urgent), key=priority, reverse=True)
+    budget = int(os.environ.get("ROUTES_PER_RUN", ROUTES_PER_RUN))
+    chosen = urgent + [k for k in rest if priority(k) >= MIN_HOURS_BETWEEN][:budget]
+    reasons = {k: flagged[(k[0], k[1])] for k in urgent}
+    groups = {k: groups[k] for k in chosen}
+    log.info("%d people watching %d unique routes; checking %d this run (%d flagged by radar), a date every %d days",
+             len({w['user_id'] for w in watches}), total, len(groups), len(urgent), every)
 
     # Recent alerts for everyone in one call, to avoid a database call per route per person
     recent_alerts = {}
@@ -299,6 +323,11 @@ def run(test=False, dry_run=False):
                 [v for row in chunk for v in row],
             )
         save_trend(db, origin, dest, cabin, results)
+        db.execute(
+            """INSERT INTO route_state (origin, destination, cabin, last_full, last_reason) VALUES (?, ?, ?, datetime('now'), ?)
+               ON CONFLICT(origin, destination, cabin) DO UPDATE SET last_full = excluded.last_full, last_reason = excluded.last_reason""",
+            [origin, dest, cabin, reasons.get((origin, dest, cabin, nights), "scheduled")],
+        )
         log.info("%s-%s %s %sn: %d prices, own normal=%s", origin, dest, cabin, nights, len(results), normal)
         if not results:
             continue

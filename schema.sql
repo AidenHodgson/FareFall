@@ -92,3 +92,18 @@ CREATE TABLE IF NOT EXISTS signups (
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Cheap Explore scan results (rough prices, only for destinations someone watches)
+CREATE TABLE IF NOT EXISTS radar (
+  origin TEXT NOT NULL, destination TEXT NOT NULL, depart_date TEXT NOT NULL,
+  nights INTEGER NOT NULL, price INTEGER NOT NULL,
+  checked_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_radar_route ON radar(origin, destination, checked_at);
+
+-- When each route last got a full check, and why
+CREATE TABLE IF NOT EXISTS route_state (
+  origin TEXT NOT NULL, destination TEXT NOT NULL, cabin TEXT NOT NULL,
+  last_full TEXT, last_reason TEXT,
+  PRIMARY KEY (origin, destination, cabin)
+);
