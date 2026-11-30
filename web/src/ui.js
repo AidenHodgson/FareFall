@@ -72,7 +72,7 @@ export function authSplit(inner) {
   </div>`;
 }
 
-export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false } = {}) {
+export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false, fit = false } = {}) {
   const items = navItems(me);
   const on = active === "you" ? "you-home" : active === "you-fares" ? "deals" : active;
   const more = [["fares", "/fares", "All fares"], ["anywhere", "/anywhere", "Anywhere under a budget"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
@@ -81,7 +81,7 @@ export function page(title, body, { status = 200, wide = false, me = null, activ
   const link = ([k, h, n, ic]) => `<a href="${h}"${on === k ? ' class="on" aria-current="page"' : ""}>${icon(ic)}<span>${n}</span></a>`;
   const plain = ([k, h, n]) => `<a href="${h}"${on === k ? ' class="on" aria-current="page"' : ""}>${n}</a>`;
   const foot = me
-    ? `<a class="me" href="/u/${me.token}/settings"><span class="av">${esc((me.name || "?")[0].toUpperCase())}</span><span><b>${esc(me.name || "You")}</b><br><span class="muted">Settings</span></span></a><a class="out" href="/logout">Sign out</a>`
+    ? `<div class="me"><span class="av">${esc((me.name || "?")[0].toUpperCase())}</span><span style="flex:1;min-width:0"><b>${esc(me.name || "You")}</b><br><a class="out" href="/logout">Sign out</a></span></div>`
     : `<a class="btn" href="/start">Sign up free</a><a class="btn ghost" href="/signin">Sign in</a>`;
   const logo = `<a href="${me ? `/u/${me.token}` : "/"}" class="logo"><span class="mark">${FAVICON}</span>Seatdip</a>`;
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -93,11 +93,10 @@ ${description ? `<meta name="description" content="${esc(description)}"><meta pr
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <title>${esc(title)}</title><style>${CSS}</style></head>
-<body><div class="app${bare ? " bare" : ""}">
+<body><div class="app${bare ? " bare" : ""}${fit ? " fit" : ""}">
 ${bare ? "" : `<nav class="side glass" aria-label="Main">${logo}
   <div class="navlist">${items.map(link).join("")}</div>
-  <details class="more"><summary>${icon("more")}<span>More</span></summary><div class="morelist">${more.map(plain).join("")}</div></details>
-  <div class="sidefoot">${foot}</div>
+  <div class="sidefoot"><details class="more"><summary>${icon("more")}<span>More pages</span></summary><div class="morelist">${more.map(plain).join("")}</div></details>${foot}</div>
 </nav>`}
 <div class="content${wide ? " wide" : ""}">
 ${bare ? "" : `<header class="mtop glass">${logo}
@@ -124,19 +123,19 @@ a{color:var(--link);text-underline-offset:2px}
 .glass,.card,.fare,.region,.routes,.menu-panel,.morelist,.verdict,.signup{background:var(--glass);border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 22px 50px rgba(0,0,0,.3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .app{display:flex;gap:18px;align-items:flex-start;padding:22px;min-height:100vh}
 .app.bare{justify-content:center}
-.side{position:sticky;top:22px;flex:0 0 196px;border-radius:26px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;min-height:calc(100vh - 44px)}
+.side{position:sticky;top:22px;flex:0 0 196px;border-radius:26px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;height:calc(100vh - 44px);z-index:40}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;padding:4px 8px 14px;white-space:nowrap}
 .mark svg{width:30px;height:30px;display:block;border-radius:9px}.mark svg rect{fill:#eef3f5}.mark svg path{fill:#0f171d}
 .navlist{display:flex;flex-direction:column;gap:2px}
-.side a,.side summary{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:14px;color:#c7d3d9;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer;list-style:none}
+.side a,.side summary{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:14px;color:#c7d3d9;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer;list-style:none}
 .side summary::-webkit-details-marker{display:none}
 .side a:hover,.side summary:hover{background:rgba(255,255,255,.07);color:#fff}
 .side a.on{background:#eef3f5;color:#0f171d}
-.more{position:relative}.morelist{position:absolute;left:100%;top:0;margin-left:10px;z-index:30;min-width:220px;border-radius:16px;padding:6px;display:flex;flex-direction:column}
+.more{position:relative}.morelist{position:absolute;left:calc(100% + 18px);bottom:0;background:rgba(14,21,28,.97)!important;z-index:30;min-width:220px;border-radius:16px;padding:6px;display:flex;flex-direction:column}
 .morelist a{padding:9px 12px;font-size:14px}
-.sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px}
-.sidefoot .me{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);gap:10px;padding:8px}
-.sidefoot .out{font-size:13px;color:var(--muted);padding:6px 12px}
+.sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:12px}.sidefoot .more summary{color:var(--muted);font-size:13px;padding:8px 12px}
+.sidefoot .me{display:flex;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);gap:10px;padding:8px;border-radius:14px;font-size:14px}
+.sidefoot .me .out{display:inline;padding:0;font-size:12px;color:var(--muted);font-weight:500;background:none}.sidefoot .me .out:hover{color:#fff;background:none}
 .av{width:32px;height:32px;flex:none;border-radius:99px;background:linear-gradient(135deg,#f06a8a,#f6a46b);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
 .sidefoot .btn{width:100%;display:block;color:var(--btn-ink);padding:10px 14px}.sidefoot .btn.ghost{color:var(--ink)}.sidefoot .btn:hover{color:var(--btn-ink);background:#fff}.sidefoot .btn.ghost:hover{color:#fff;background:rgba(255,255,255,.08)}
 .content{flex:1 1 0;min-width:0;max-width:820px;margin:0 auto}.content.wide{max-width:1240px}
@@ -182,6 +181,17 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .askrow input{border:0;background:transparent;padding:6px 0}.askrow input:focus{outline:none}
 .orb{width:20px;height:20px;border-radius:99px;background:conic-gradient(#9fe3c4,#7aa2ff,#f6a46b,#9fe3c4)}
 .salecolor{color:var(--sale)}
+.homegrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,24vw,340px);grid-template-rows:auto auto minmax(0,1fr);gap:14px}
+.homegrid.withchat{grid-template-rows:auto auto minmax(0,1fr) auto}
+@media (min-width:901px){.homegrid .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}}.hg-hero{grid-column:1;grid-row:1}.hg-sales{grid-column:1;grid-row:2}.hg-panels{grid-column:1;grid-row:3;align-items:stretch}.hg-chat{grid-column:1;grid-row:4;margin:0}
+.hg-aside{grid-column:2;grid-row:1 / -1;max-width:none;display:flex;flex-direction:column;gap:14px;min-height:0}
+.hg-panels .panel,.hg-aside .panel{overflow:hidden;min-height:0}
+.hg-aside .grow{flex:1 1 0}
+.homegrid .say{font-size:clamp(19px,min(1.9vw,3.4vh),27px)}@media (max-height:700px){.homegrid .hero-card{padding:14px 20px}.homegrid .say{margin-top:4px}.homegrid .panel{padding:12px 16px}.homegrid .sale3 .p{font-size:21px}.homegrid .sale3 .c{font-size:17px}.homegrid .li{padding:5px 0;font-size:13px}.app{padding:16px;gap:14px}.side{top:16px;height:calc(100vh - 32px)}.app.fit .content{height:calc(100vh - 32px)!important}.side a,.side summary{padding:7px 12px}}
+.homegrid .hero-card{padding:18px 24px}.homegrid .sale3{padding:12px 16px}.homegrid .sale3 .p{font-size:24px}.homegrid .li{padding:7px 0}
+@media (min-width:901px) and (min-height:560px){.app.fit{height:100vh;overflow:hidden}.app.fit .content{display:flex;flex-direction:column;height:calc(100vh - 44px)}
+  .app.fit main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}.app.fit .homegrid{flex:1 1 0;min-height:0}.app.fit footer{display:none}.app.fit .note{flex:none}}
+@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr)}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
 .bare .content{max-width:1200px}
 .maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
 .maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
@@ -284,6 +294,17 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .faq details{border-top:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{color:var(--muted);margin:8px 0 0}
 /* route page */
 .bigprice{font-size:40px;font-weight:850;letter-spacing:-.02em;line-height:1.05}.bigprice.sale,.salecolor{color:var(--sale)}
+.homegrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,24vw,340px);grid-template-rows:auto auto minmax(0,1fr);gap:14px}
+.homegrid.withchat{grid-template-rows:auto auto minmax(0,1fr) auto}
+@media (min-width:901px){.homegrid .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}}.hg-hero{grid-column:1;grid-row:1}.hg-sales{grid-column:1;grid-row:2}.hg-panels{grid-column:1;grid-row:3;align-items:stretch}.hg-chat{grid-column:1;grid-row:4;margin:0}
+.hg-aside{grid-column:2;grid-row:1 / -1;max-width:none;display:flex;flex-direction:column;gap:14px;min-height:0}
+.hg-panels .panel,.hg-aside .panel{overflow:hidden;min-height:0}
+.hg-aside .grow{flex:1 1 0}
+.homegrid .say{font-size:clamp(19px,min(1.9vw,3.4vh),27px)}@media (max-height:700px){.homegrid .hero-card{padding:14px 20px}.homegrid .say{margin-top:4px}.homegrid .panel{padding:12px 16px}.homegrid .sale3 .p{font-size:21px}.homegrid .sale3 .c{font-size:17px}.homegrid .li{padding:5px 0;font-size:13px}.app{padding:16px;gap:14px}.side{top:16px;height:calc(100vh - 32px)}.app.fit .content{height:calc(100vh - 32px)!important}.side a,.side summary{padding:7px 12px}}
+.homegrid .hero-card{padding:18px 24px}.homegrid .sale3{padding:12px 16px}.homegrid .sale3 .p{font-size:24px}.homegrid .li{padding:7px 0}
+@media (min-width:901px) and (min-height:560px){.app.fit{height:100vh;overflow:hidden}.app.fit .content{display:flex;flex-direction:column;height:calc(100vh - 44px)}
+  .app.fit main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}.app.fit .homegrid{flex:1 1 0;min-height:0}.app.fit footer{display:none}.app.fit .note{flex:none}}
+@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr)}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
 .bare .content{max-width:1200px}
 .maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
 .maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}

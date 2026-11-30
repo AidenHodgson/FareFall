@@ -60,7 +60,8 @@ export async function accountHome(env, user, base, msg) {
   const fromHome = fares.filter((f) => f.origin === home);
   const pool = fromHome.length ? fromHome : fares;
   const sales = sortFares(pool.filter((f) => f.sale), "deal");
-  const top = (sales.length ? sales : sortFares(pool, "deal")).slice(0, 3);
+  // Always three cards: sales first, then the routes closest to a sale
+  const top = [...sales, ...sortFares(pool.filter((f) => !f.sale), "deal")].slice(0, 3);
   const lead = sales[0];
   const hr = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }));
   const hi = hr < 12 ? "Morning" : hr < 18 ? "Afternoon" : "Evening";
@@ -71,7 +72,8 @@ export async function accountHome(env, user, base, msg) {
   // Worth knowing: routes that get a lot cheaper on other dates
   const byDest = {};
   for (const r of rows) if (mine.has(r.destination) && (!byDest[r.destination] || r.price < byDest[r.destination].price)) byDest[r.destination] = r;
-  const tips = fares.map((f) => ({ f, low: byDest[f.destination] })).filter((x) => x.low && x.f.price - x.low.price >= 40 && x.low.depart_date.slice(0, 7) !== x.f.depart.slice(0, 7))
+  const tipSeen = new Set();
+  const tips = pool.filter((f) => !tipSeen.has(f.destination) && tipSeen.add(f.destination)).map((f) => ({ f, low: byDest[f.destination] })).filter((x) => x.low && x.f.price - x.low.price >= 40 && x.low.depart_date.slice(0, 7) !== x.f.depart.slice(0, 7))
     .sort((a, b) => (b.f.price - b.low.price) - (a.f.price - a.low.price)).slice(0, 3)
     .map(({ f, low }) => `${cityOf(f.destination)} drops to <b>${money(low.price)}</b> if you leave ${short(low.depart_date)} instead of ${short(f.depart)}.`);
 
@@ -92,9 +94,6 @@ export async function accountHome(env, user, base, msg) {
   }
 
   const li = (l, r) => `<div class="li"><span>${l}</span><span style="white-space:nowrap">${r}</span></div>`;
-  const { results: sent } = await env.DB.prepare(
-    `SELECT w.origin, w.destination, a.price, a.depart_date, a.return_date, a.sent_at FROM alerts a
-     JOIN watches w ON w.id = a.watch_id WHERE w.user_id = ? ORDER BY a.sent_at DESC LIMIT 6`).bind(user.id).all();
   const saleCard = (f) => `<a class="sale3 glass" href="/r/${f.origin}-${f.destination}">
       <div class="row between small muted nowrap"><span>${f.origin} &rarr; ${f.destination}</span>${f.pct > 0 ? `<b class="salecolor">${f.pct}% under</b>` : ""}</div>
       <div class="c">${cityOf(f.destination)}</div>
@@ -102,40 +101,37 @@ export async function accountHome(env, user, base, msg) {
       <div class="small" style="color:#c7d3d9">${short(f.depart)} to ${short(f.ret)}${f.carrier.length ? ` &middot; ${esc(airlineName(f.carrier[0]))}` : ""}</div></a>`;
   const nearby = (user.nearby || "").split(",").filter(Boolean);
   const body = `
-  <div class="dash">
-    <div class="dmain">
-      <section class="glass hero-card">
+  <div class="homegrid${chatOn() ? " withchat" : ""}">
+      <section class="glass hero-card hg-hero">
         <div class="small muted">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" })} &middot; checked ${ago(checkedAt)}</div>
         <h1 class="say">${headline}</h1>
       </section>
-      <section>
-        <div class="row between" style="margin:0 4px 10px"><h2 style="margin:0">${sales.length ? "Best sales right now" : "Closest to a sale"}</h2><a class="small" href="${base}/fares"><b>See all ${fares.length} fares &rsaquo;</b></a></div>
+      <section class="hg-sales">
+        <div class="row between" style="margin:0 4px 8px"><h2 style="margin:0">${sales.length ? "Best sales right now" : "Closest to a sale"}</h2><a class="small" href="${base}/fares"><b>See all ${fares.length} fares &rsaquo;</b></a></div>
         ${top.length ? `<div class="grid3">${top.map(saleCard).join("")}</div>` : `<div class="card muted">Fares show up after the next check.</div>`}
       </section>
-      <div class="grid3">
-        <section class="glass panel"><div class="row between"><h2>This weekend and later</h2><a class="small" href="/weekends">All &rsaquo;</a></div>
+      <div class="grid3 hg-panels">
+        <section class="glass panel"><div class="row between nowrap"><h2>Weekends</h2><a class="small" href="/weekends">All &rsaquo;</a></div>
           <div class="small muted" style="margin-bottom:4px">Leave Friday, back Sunday</div>
           ${weekends.length ? weekends.map((w) => li(`<b>${cityOf(w.destination)}</b> <span class="muted">${short(w.depart_date)}</span>`, `<b>${money(w.price)}</b>`)).join("") : `<div class="muted small">Weekend prices fill in over the next few checks.</div>`}</section>
         <section class="glass panel"><h2>Worth knowing</h2>
           ${tips.length ? tips.map((t) => `<div class="li" style="display:block">${t}</div>`).join("") : `<div class="li" style="display:block">Your routes are priced about the same on every date right now.</div>`}</section>
         <section class="glass panel"><div class="row between"><h2>Trip finder</h2><a class="small" href="/finder">Open &rsaquo;</a></div>
           <div class="small muted" style="margin-bottom:8px">Know the feel, not the place? Pick a vibe and dates.</div>
-          <div class="row" style="gap:6px">${["beach", "mountains", "city", "snow"].filter((v) => VIBES[v]).map((v) => `<a class="pill" href="/finder?vibe=${v}">${esc(VIBES[v])}</a>`).join("")}</div></section>
+          <div class="row" style="gap:6px">${["beach", "mountains", "city", "snow", "culture"].filter((v) => VIBES[v]).map((v) => `<a class="pill" href="/finder?vibe=${v}">${esc(VIBES[v])}</a>`).join("")}</div></section>
       </div>
-    </div>
-    <aside class="daside">
+    <aside class="daside hg-aside">
       <section class="glass panel">
         <div class="row nowrap" style="gap:12px"><span class="av" style="width:42px;height:42px">${esc((user.name || "?")[0].toUpperCase())}</span><div><b>${esc(user.name)}</b><div class="small ${user.active ? "salecolor" : "muted"}">${user.active ? "Alerts on" : "Alerts paused"}</div></div><a class="small" style="margin-left:auto" href="${base}/settings">Edit</a></div>
         <div style="margin-top:10px">${li(`<span class="muted">Home airport</span>`, `<b>${cityOf(home)} (${home})</b>`)}${li(`<span class="muted">Routes watched</span>`, `<b><a href="${base}/routes">${active.length}</a></b>`)}
         ${nearby.length ? li(`<span class="muted">Also checks</span>`, `<b>${nearby.join(", ")}</b>`) : ""}${li(`<span class="muted">Airlines</span>`, `<b>${esc(airlineSummary(user).split(",")[0])}</b>`)}${user.digest ? li(`<span class="muted">Check-ins</span>`, `<b>Sun and Wed, 10 AM</b>`) : ""}</div>
       </section>
-      <section class="glass panel"><h2>Coming up</h2>
+      <section class="glass panel grow"><h2>Coming up</h2>
         ${coming.length ? coming.slice(0, 4).map(([d, t]) => li(t, `<span class="muted small">${days(d) <= 0 ? "now" : `in ${days(d)} days`}</span>`)).join("") : `<div class="muted small">Add your school in Settings to see your breaks here.</div>`}</section>
-      <section class="glass panel"><div class="row between"><h2>Cheapest days to leave</h2><a class="small" href="/calendar">Calendar &rsaquo;</a></div>
+      <section class="glass panel grow"><div class="row between nowrap"><h2>Cheapest days to leave</h2><a class="small" href="/calendar">Calendar &rsaquo;</a></div>
         ${cheapDays.length ? cheapDays.map((r) => li(`<b>${DOW[new Date(r.depart_date + "T12:00:00Z").getUTCDay()]}, ${short(r.depart_date)}</b> <span class="muted">${cityOf(r.destination)}</span>`, `<b>${money(r.price)}</b>`)).join("") : `<div class="muted small">Shows up after the next check.</div>`}</section>
     </aside>
-  </div>
-  ${chatOn() ? `<section class="glass chatbar">
+  ${chatOn() ? `<section class="glass chatbar hg-chat">
     <div class="row between"><div class="row nowrap" style="gap:8px"><span class="orb"></span><b>Ask Seatdip</b></div><span class="small muted">It only quotes prices Seatdip has checked.</span></div>
     <div id="log" class="chatlog"></div>
     <form id="ask" class="askrow"><input id="q" autocomplete="off" placeholder="Try: somewhere warm in March under $500" maxlength="500" required><button>Ask</button></form>
@@ -146,10 +142,8 @@ export async function accountHome(env, user, base, msg) {
       .then(function(r){return r.json()}).then(function(j){w.remove();var a=j.reply||j.error||"Something went wrong.";add(a,"bot");hist.push({role:"assistant",content:a})})
       .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();</script>
   </section>` : ""}
-  <section class="glass panel" style="margin-top:16px"><div class="row between"><h2>Sale emails you've gotten</h2><a class="small" href="${base}/routes">Alerts &rsaquo;</a></div>
-    ${sent.length ? `<div class="grid3" style="gap:0 24px">${sent.map((a) => `<a class="li" style="text-decoration:none;color:inherit" href="/r/${a.origin}-${a.destination}"><span><b>${cityOf(a.destination)}</b> <span class="muted small">${short(a.depart_date)} to ${short(a.return_date)} &middot; ${ago(a.sent_at)}</span></span><b>${money(a.price)}</b></a>`).join("")}</div>`
-      : `<div class="muted small">None yet. Big sales don't happen every day, so quiet is normal.</div>`}</section>`;
-  return shell(user, base, "home", "Your Seatdip", body, msg, true);
+  </div>`;
+  return page("Your Seatdip", `${msg ? `<div class="note">${esc(msg)}</div>` : ""}${body}`, { me: user, active: "you-home", wide: true, fit: true });
 }
 
 export async function accountFares(env, user, base, url, msg) {
