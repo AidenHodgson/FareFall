@@ -294,7 +294,7 @@ def test_radar_flag_jumps_the_queue(monkeypatch):
             return super().check(origin, dest, *a)
     monkeypatch.setenv("RADAR", "1")
     monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 2)
-    monkeypatch.setattr(main.radar, "run_scan", lambda db, routes, slot: {("ATL", "DUB"): "radar: cheap"})
+    monkeypatch.setattr(main.radar, "run_scan", lambda db, routes, slot, **k: {("ATL", "DUB"): "radar: cheap"})
     monkeypatch.setattr(main, "D1", lambda: db)
     monkeypatch.setattr(main, "PriceChecker", lambda: Spy(900, 768, 580))
     monkeypatch.setattr(main.mailer, "send", lambda *a: None)

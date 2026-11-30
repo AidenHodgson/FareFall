@@ -12,7 +12,7 @@ import os
 import time
 from datetime import date, timedelta
 
-from . import airlines, deals, github_alert, mailer, nearby, notify, outbox, radar, trend, window
+from . import airlines, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -29,7 +29,8 @@ def load_watches(db):
         """SELECT w.*, u.name AS user_name, u.email AS user_email,
                   u.token AS user_token, u.basecamp AS user_basecamp,
                   u.airlines AS user_airlines, u.airline_mode AS user_airline_mode,
-                  u.nearby AS user_nearby, u.nearby_savings AS user_nearby_savings
+                  u.nearby AS user_nearby, u.nearby_savings AS user_nearby_savings,
+                  u.school AS user_school, u.breaks_only AS user_breaks_only
            FROM watches w JOIN users u ON u.id = w.user_id
            WHERE w.active = 1 AND u.active = 1 AND u.confirmed = 1"""
     )
@@ -100,7 +101,10 @@ def evaluate_watch(w, results, normal):
     """Find this person's sale on this route, or None. Looks at every date so the
     email can say when the sale runs (one week, a month, a whole season)."""
     last_day = date.today() + timedelta(days=30 * w["months_ahead"])
-    dated, fell_back = pick_options(w, [x for x in results if x[0] <= last_day])
+    results = [x for x in results if x[0] <= last_day]
+    if w.get("user_breaks_only") and w.get("user_school"):  # only trips that fit their school breaks
+        results = [x for x in results if schools.fits(w["user_school"], x[0], x[1])]
+    dated, fell_back = pick_options(w, results)
     checked, sales = 0, []
     for dep, ret, r, opts in dated:
         if not opts:
@@ -130,6 +134,7 @@ def evaluate_watch(w, results, normal):
         "origin": w["origin"], "destination": w["destination"],
         "price": top["price"], "normal": usual,
         "pct_off": round(100 * (1 - top["price"] / usual)) if usual else None,
+        "mistake": extras.is_mistake(top["price"], usual, top["range"][0]),
         "range_low": top["range"][0], "range_high": top["range"][1],
         "depart": top["dep"].isoformat(), "return": top["ret"].isoformat(),
         "nights": (top["ret"] - top["dep"]).days,
@@ -194,7 +199,7 @@ def sort_out(db, candidates, route_low):
                 continue
             deal["nearby"] = {"home": home, "hours": nearby.drive_hours(home, w["origin"]), "saves": saves}
         entry = per_user.setdefault(w["user_email"], {
-            "name": w["user_name"], "deals": [], "token": w.get("user_token"),
+            "name": w["user_name"], "deals": [], "token": w.get("user_token"), "user_id": w["user_id"],
             "basecamp": w.get("user_basecamp"), "sent": [], "_by_dest": {},
         })
         prev = entry["_by_dest"].get(w["destination"])
@@ -262,7 +267,9 @@ def run(test=False, dry_run=False):
     flagged = {}
     if os.environ.get("RADAR", "1") != "0" and not dry_run:
         try:
-            flagged = radar.run_scan(db, {(k[0], k[1]) for k in groups}, slot)
+            homes = {w["origin"] for w in watches}
+            homes |= {r["origin"] for r in db.query("SELECT DISTINCT origin FROM budget_watches WHERE active = 1")}
+            flagged = radar.run_scan(db, {(k[0], k[1]) for k in groups}, slot, extra_origins=sorted(homes))
         except Exception as e:
             log.warning("radar failed, carrying on with the regular checks: %s", e)
     last_full = {(r["origin"], r["destination"], r["cabin"]): r["last_full"]
@@ -295,13 +302,17 @@ def run(test=False, dry_run=False):
         history, days_seen = route_history(db, origin, dest, cabin)
         normal = deals.baseline(history, days_seen)
 
-        # One search per departure date, shared by everyone watching this route
+        # One search per departure date, shared by everyone watching this route,
+        # plus the first day of each school break for people who set a school
         results, rows = [], []
-        for depart in sample_departures(months, every_days=every):
-            r = checker.check(origin, dest, cabin, depart, nights)
+        plan = [(d, nights) for d in sample_departures(months, every_days=every)]
+        school_keys = {w.get("user_school") for w in ws if w.get("user_school")}
+        plan += [x for x in schools.break_departures(school_keys, months, nights) if x not in plan]
+        for depart, n in plan:
+            r = checker.check(origin, dest, cabin, depart, n)
             if r is None:
                 continue
-            ret = depart + timedelta(days=nights)
+            ret = depart + timedelta(days=n)
             results.append((depart, ret, r))
             opts = r.get("options") or []
             per_airline = {}
@@ -323,6 +334,10 @@ def run(test=False, dry_run=False):
                 [v for row in chunk for v in row],
             )
         save_trend(db, origin, dest, cabin, results)
+        try:
+            extras.log_deals(db, origin, dest, cabin, results)
+        except Exception as e:
+            log.warning("deal log failed for %s-%s: %s", origin, dest, e)
         db.execute(
             """INSERT INTO route_state (origin, destination, cabin, last_full, last_reason) VALUES (?, ?, ?, datetime('now'), ?)
                ON CONFLICT(origin, destination, cabin) DO UPDATE SET last_full = excluded.last_full, last_reason = excluded.last_reason""",
@@ -374,6 +389,7 @@ def run(test=False, dry_run=False):
         try:
             mailer.send(email, subject, html, text)
             record(info)
+            notify.push_users(db, [info["user_id"]], subject, "Tap to see the dates.", manage_url)
             log.info("emailed %s (%d)", email, len(info["deals"]))
         except Exception as e:  # one bad email shouldn't stop the others
             failed.append(email)
@@ -383,6 +399,12 @@ def run(test=False, dry_run=False):
             if isinstance(e, mailer.EmailLoginError):
                 # Same login for everyone: stop trying, keep the rest of the deals waiting
                 login_broken = True
+
+    if not dry_run and not login_broken and os.environ.get("EXTRAS", "1") != "0":
+        e3 = run_extras(db, checker, watches, slot, site)
+        if e3:
+            failed.append("extras")
+            errors += e3
 
     if test and not login_broken:
         f2, e2 = send_setup_emails(watches, site)
@@ -404,6 +426,52 @@ def run(test=False, dry_run=False):
         # Prices are saved and unsent deals retry next run. Exit non-zero so the
         # run shows red in GitHub, with the reason as the last line of the log.
         raise SystemExit(f"Prices saved. Email failed for {len(failed)} person(s): {errors[0]}")
+
+
+def run_extras(db, checker, watches, slot, site):
+    """Weekend searches, booked-trip re-pricing and budget watches. Returns email errors."""
+    from .data import region_of
+    errors = []
+    homes = {w["origin"] for w in watches}
+    for name, job in [("weekends", lambda: extras.run_weekends(db, checker, homes, slot))]:
+        try:
+            job()
+        except Exception as e:
+            log.warning("%s failed: %s", name, e)
+    try:
+        drops = extras.check_bookings(db, checker)
+    except Exception as e:
+        log.warning("bookings failed: %s", e)
+        drops = []
+    by_user = {}
+    for b, now in drops:
+        by_user.setdefault(b["user_id"], []).append((b, now))
+    for uid, items in by_user.items():
+        b0 = items[0][0]
+        url = f"{site}/u/{b0['user_token']}" if site else None
+        subject, html, text = mailer.render_booking_drop(b0["user_name"], items, url)
+        try:
+            mailer.send(b0["user_email"], subject, html, text)
+            for b, now in items:
+                extras.mark_booking_alerted(db, b["id"], now)
+            notify.push_users(db, [uid], subject, "You might be able to get money back.", url)
+        except Exception as e:
+            errors.append(str(e))
+    try:
+        matches = extras.budget_matches(db, checker, region_of)
+    except Exception as e:
+        log.warning("budget watches failed: %s", e)
+        matches = {}
+    for uid, info in matches.items():
+        url = f"{site}/u/{info['token']}" if site else None
+        subject, html, text = mailer.render_budget(info["name"], info["deals"], url)
+        try:
+            mailer.send(info["email"], subject, html, text)
+            extras.record_budget(db, info["sent"])
+            notify.push_users(db, [uid], subject, "Under your budget right now.", url)
+        except Exception as e:
+            errors.append(str(e))
+    return errors
 
 
 def send_setup_emails(watches, site):

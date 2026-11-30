@@ -24,6 +24,7 @@ def run(db=None):
                   (SELECT MIN(origin) FROM watches w WHERE w.user_id = u.id) AS origin
            FROM outbox o JOIN users u ON u.id = o.user_id
            WHERE o.sent_at IS NULL AND o.created_at >= datetime('now', '-2 days')
+             AND (o.kind NOT LIKE 'code:%' OR o.created_at >= datetime('now', '-15 minutes'))
            ORDER BY o.id LIMIT 50"""
     )
     sent = 0
@@ -31,6 +32,11 @@ def run(db=None):
         link = f"{site}/u/{r['token']}"
         if r["kind"] == "welcome":
             subject, html, text = mailer.render_welcome(r["name"], link, r["routes"], r["origin"] or "ATL", site)
+        elif r["kind"].startswith("code:"):
+            subject, html, text = mailer.render_code(r["name"], r["kind"].split(":", 1)[1])
+        elif r["kind"] == "code":
+            db.execute("UPDATE outbox SET sent_at = datetime('now') WHERE id = ?", [r["id"]])
+            continue
         elif r["kind"].startswith("watchdog"):
             reason = r["kind"].split(":", 1)[1] if ":" in r["kind"] else "Price checks seem to have stopped."
             subject, html, text = mailer.render_watchdog(r["name"], reason, site)
@@ -38,7 +44,9 @@ def run(db=None):
             subject, html, text = mailer.render_link(r["name"], link)
         try:
             mailer.send(r["email"], subject, html, text)
-            db.execute("UPDATE outbox SET sent_at = datetime('now'), error = NULL WHERE id = ?", [r["id"]])
+            # A sign-in code is only useful for 15 minutes; don't keep it around
+            kind = "code" if r["kind"].startswith("code:") else r["kind"]
+            db.execute("UPDATE outbox SET sent_at = datetime('now'), error = NULL, kind = ? WHERE id = ?", [kind, r["id"]])
             sent += 1
         except Exception as e:
             db.execute("UPDATE outbox SET error = ? WHERE id = ?", [str(e)[:300], r["id"]])

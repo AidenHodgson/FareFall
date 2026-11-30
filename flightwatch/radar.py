@@ -78,10 +78,12 @@ class Radar:
                 if x.price and x.destination_airport}
 
 
-def run_scan(db, routes, slot, radar=None):
+def run_scan(db, routes, slot, radar=None, extra_origins=()):
     """Scan Explore for the watched routes; return routes that look unusually cheap.
 
     routes: set of (origin, destination) pairs people watch.
+    extra_origins: home airports to scan in every region (budget watches, the anywhere page).
+    Every destination Explore returns is also kept in the explore table for 14 days.
     Returns {(origin, destination): reason}.
     """
     radar = radar or Radar()
@@ -90,13 +92,30 @@ def run_scan(db, routes, slot, radar=None):
         region = REGION_OF.get(d)
         if region:
             wanted.setdefault((o, region), set()).add(d)
+    for o in extra_origins:
+        for region in NIGHTS:
+            wanted.setdefault((o, region), set())
     dates = scan_dates(slot)
-    rows = []
+    rows, everything = [], []
     for (origin, region), dests in sorted(wanted.items(), key=lambda x: (x[0][0], x[0][1].name)):
         for dep in dates:
             for dest, price in radar.scan(origin, region, dep).items():
+                everything.append([origin, dest, dep.isoformat(), NIGHTS[region], price])
                 if dest in dests:
                     rows.append([origin, dest, dep.isoformat(), NIGHTS[region], price])
+    # Keep only the cheapest date per destination, to keep database calls low
+    cheapest = {}
+    for row in everything:
+        k = (row[0], row[1])
+        if k not in cheapest or row[4] < cheapest[k][4]:
+            cheapest[k] = row
+    everything = list(cheapest.values())
+    for i in range(0, len(everything), 20):
+        chunk = everything[i:i + 20]
+        db.execute("INSERT INTO explore (origin, destination, depart_date, nights, price) VALUES "
+                   + ", ".join(["(?, ?, ?, ?, ?)"] * len(chunk)), [v for r in chunk for v in r])
+    if everything:
+        db.execute("DELETE FROM explore WHERE checked_at < datetime('now', '-14 days')")
     for i in range(0, len(rows), 20):  # 5 values per row, D1 allows 100 per statement
         chunk = rows[i:i + 20]
         db.execute("INSERT INTO radar (origin, destination, depart_date, nights, price) VALUES "

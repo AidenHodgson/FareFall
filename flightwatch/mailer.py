@@ -206,6 +206,9 @@ def chip(text, fg=INK, bg=SOFT):
 # ---------- sale email ----------
 
 def subject_for(deals):
+    if any(d.get("mistake") for d in deals):
+        d = next(d for d in deals if d.get("mistake"))
+        return f"Possible mistake fare: {city(d['origin'])} to {city(d['destination'])} {_money(d['price'])}"
     if len(deals) == 1:
         d = deals[0]
         off = f" ({d['pct_off']}% off)" if d.get("pct_off") else ""
@@ -220,7 +223,8 @@ def _card(d, i):
     usual, off = d.get("normal"), d.get("pct_off")
     tr = d.get("trend") or {}
     tone = {"good": (SALE, SALE_SOFT), "rising": (RED, RED_SOFT), "wait": (WARN, WARN_SOFT)}.get(tr.get("tone"), (INK, SOFT))
-    chips = (chip("Nearby airport", WARN, WARN_SOFT) if d.get("nearby") else "") + \
+    chips = (chip("Possible mistake fare", RED, RED_SOFT) if d.get("mistake") else "") + \
+            (chip("Nearby airport", WARN, WARN_SOFT) if d.get("nearby") else "") + \
             (chip(f"{off}% off usual", SALE, SALE_SOFT) if off else "") + \
             (chip(f"Save {_money(usual - d['price'])}") if usual and usual > d["price"] else "") + \
             (chip(tr["label"], tone[0], tone[1]) if tr else "")
@@ -368,4 +372,69 @@ def render_watchdog(name, reason, site_url=""):
     html = layout(reason, "Price checks need a look.", f"Hi {name}, this is FareFall's watchdog.", inner, None,
                   "You get this at most twice a day, only while something is wrong.")
     text = f"Hi {name},\n\n{reason}\n\nCheck the run logs: {gh}"
+    return subject, html, text
+
+
+# ---------- sign-in code, booked-fare drops, budget finds ----------
+
+def render_code(name, code):
+    subject = f"{code} is your FareFall code"
+    inner = panel(f"<div style='font-size:34px;font-weight:850;letter-spacing:.18em'>{code}</div>"
+                  f"<div style='color:{MUTED};font-size:14px;margin-top:8px'>Type it on the sign-in page. It works for 15 minutes. "
+                  "Didn't ask for it? Ignore this, nobody can sign in without the code.</div>")
+    html = layout(f"Your sign-in code is {code}.", "Your sign-in code", f"Hi {name}, here's your code.", inner)
+    text = f"Hi {name},\n\nYour FareFall sign-in code is {code}. It works for 15 minutes.\n\nDidn't ask for it? Ignore this."
+    return subject, html, text
+
+
+def render_booking_drop(name, drops, manage_url=None):
+    """drops: [(booking row, current price)]"""
+    def one(b, now):
+        saved = b["price_paid"] - now
+        who = (", " + b["airline"]) if b.get("airline") else ""
+        return panel(
+            f"<div style='font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:{MUTED}'>Your trip{who}</div>"
+            f"<div style='font-size:22px;font-weight:800'>{city(b['origin'])} to {city(b['destination'])}</div>"
+            f"<div style='color:{MUTED}'>{_nice_date(b['depart_date'])} to {_nice_date(b['return_date'])}</div>"
+            f"<div style='margin-top:10px'>You paid <b>{_money(b['price_paid'])}</b>. It's <b style='color:{SALE}'>{_money(now)}</b> now, "
+            f"<b style='color:{SALE}'>{_money(saved)} less</b>.</div>"
+            f"<div style='margin-top:10px;font-size:14px;color:{MUTED}'>Many fares let you change to the same flight at the lower price and keep the "
+            "difference as a travel credit (Delta calls it an eCredit). Basic economy usually can't be changed, so check your fare rules first.</div>"
+            f"<div style='margin-top:12px'>{button(booking_link_for(b), 'See the fare on Google Flights')}</div>")
+    total = sum(b["price_paid"] - now for b, now in drops)
+    subject = (f"Your {city(drops[0][0]['destination'])} fare dropped {_money(drops[0][0]['price_paid'] - drops[0][1])}"
+               if len(drops) == 1 else f"{len(drops)} of your booked trips got cheaper ({_money(total)} total)")
+    html = layout(subject, "A trip you booked got cheaper.", f"Hi {name}, you might be able to get money back.",
+                  "".join(one(b, now) for b, now in drops), manage_url,
+                  "You get this when a trip you added under Booked trips drops by at least the amount you picked.")
+    text = f"Hi {name},\n\n" + "\n".join(
+        f"{city(b['origin'])} to {city(b['destination'])} ({b['depart_date']} to {b['return_date']}): you paid {_money(b['price_paid'])}, now {_money(now)}."
+        for b, now in drops) + "\n\nMany fares let you rebook at the lower price and keep the difference as a credit. Basic economy usually can't."
+    return subject, html, text
+
+
+def booking_link_for(b):
+    from .search import booking_link
+    return booking_link(b["origin"], b["destination"], b["depart_date"], b["return_date"])
+
+
+def render_budget(name, deals, manage_url=None):
+    """deals: dicts with origin, destination, depart_date, return_date, price, typical, budget"""
+    from .search import booking_link
+    rows = "".join(
+        f"""<tr><td style="padding:10px 0;border-top:1px solid {LINE}"><b>{city(d['destination'])}</b>
+              <div style="font-size:13px;color:{MUTED}">{_nice_date(d['depart_date'])} to {_nice_date(d['return_date'])}</div></td>
+            <td align="right" style="padding:10px 0;border-top:1px solid {LINE};white-space:nowrap">
+              <a href="{booking_link(d['origin'], d['destination'], d['depart_date'], d['return_date'])}" style="color:{SALE};font-weight:800;text-decoration:none">{_money(d['price'])} &rsaquo;</a>
+              {f'<div style="font-size:12px;color:{MUTED}">usually {_money(d["typical"])}</div>' if d.get('typical') and d['typical'] > d['price'] else ''}</td></tr>"""
+        for d in deals)
+    budget = deals[0]["budget"]
+    subject = f"Under {_money(budget)} from {city(deals[0]['origin'])}: {city(deals[0]['destination'])} {_money(deals[0]['price'])}"
+    inner = panel(f"<div style='font-weight:700'>Round trips from {city(deals[0]['origin'])} under {_money(budget)}</div>"
+                  f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='margin-top:6px'>{rows}</table>")
+    html = layout(subject, f"{len(deals)} trip{'s' if len(deals) != 1 else ''} under your budget.",
+                  f"Hi {name}, these fit the anywhere-under-{_money(budget)} watch you set.", inner, manage_url,
+                  "Each place shows up once a week at most, unless the price drops another 10%.")
+    text = f"Hi {name},\n\n" + "\n".join(
+        f"{city(d['destination'])}: {_money(d['price'])} ({d['depart_date']} to {d['return_date']})" for d in deals)
     return subject, html, text

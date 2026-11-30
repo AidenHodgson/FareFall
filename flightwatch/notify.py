@@ -37,3 +37,33 @@ def post_basecamp(deal_list, manage_url=None):
         timeout=30,
     )
     r.raise_for_status()
+
+
+# ---------- phone push (the FareFall app registers Expo push tokens) ----------
+
+def push_users(db, user_ids, title, body, url=None):
+    """Send a push to every phone the people in user_ids signed in on. Quietly does
+    nothing when nobody has the app. Tokens Expo says are dead get removed."""
+    ids = sorted(set(user_ids))
+    if not ids:
+        return 0
+    rows = db.query(f"SELECT token, user_id FROM devices WHERE user_id IN ({','.join('?' * len(ids))})", ids)
+    if not rows:
+        return 0
+    msgs = [{"to": r["token"], "title": title[:120], "body": body[:240], "sound": "default",
+             "data": {"url": url} if url else {}} for r in rows]
+    sent = 0
+    for i in range(0, len(msgs), 100):
+        chunk = msgs[i:i + 100]
+        try:
+            r = httpx.post("https://exp.host/--/api/v2/push/send", json=chunk, timeout=20,
+                           headers={"Accept": "application/json", "Content-Type": "application/json"})
+            for msg, res in zip(chunk, (r.json().get("data") or [])):
+                if res.get("status") == "ok":
+                    sent += 1
+                elif (res.get("details") or {}).get("error") == "DeviceNotRegistered":
+                    db.execute("DELETE FROM devices WHERE token = ?", [msg["to"]])
+        except Exception as e:  # push is a bonus; email already went out
+            import logging
+            logging.getLogger("flightwatch.push").warning("push failed: %s", e)
+    return sent
