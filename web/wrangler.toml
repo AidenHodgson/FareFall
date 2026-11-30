@@ -12,3 +12,7 @@ database_id = "7fd78c7f-f1f6-4cf9-b942-0403e3873dc8"
 # The checker skips itself if one started in the last 40 minutes.
 [triggers]
 crons = ["5 * * * *"]
+
+# Static files (the background photo). Matching paths are served before the Worker runs.
+[assets]
+directory = "./public"
