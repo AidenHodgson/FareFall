@@ -1,6 +1,6 @@
 // Public pages: landing, deals, how it works. Browsing never needs an account.
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
-import { CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS } from "./data.js";
+import { CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName } from "./data.js";
 import { ago, esc, money, page } from "./ui.js";
 
 async function liveData(env) {
@@ -93,21 +93,34 @@ export async function dealsPage(env, url, me) {
   const counts = {};
   for (const f of [...sales, ...close]) counts[f.region] = (counts[f.region] || 0) + 1;
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
-    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals?${new URLSearchParams({ ...(r === "all" ? {} : { region: r }), ...(from ? { from } : {}) })}">${n}</a>`).join("");
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals?${new URLSearchParams({ ...(r === "all" ? {} : { region: r }), ...(from ? { from } : {}), ...(url.searchParams.get("view") === "list" ? { view: "list" } : {}) })}">${n}</a>`).join("");
   const s = sales.filter(inRegion), c = close.filter(inRegion);
+  const view = url.searchParams.get("view") === "list" ? "list" : "cards";
+  const q = (v) => `/deals?${new URLSearchParams({ ...(region === "all" ? {} : { region }), ...(from ? { from } : {}), ...(v === "list" ? { view: "list" } : {}) })}`;
+  const short = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const table = (list) => `<div class="card dealtable"><div class="dt head"><span>Route</span><span>Leave</span><span>Airline</span><span>Price</span><span>Usual range</span><span style="text-align:right">vs typical</span></div>
+    ${list.map((f) => `<a class="dt" href="/r/${f.origin}-${f.destination}"><span><b>${esc(CITY[f.destination] || f.destination)}</b> <span class="muted">${f.origin} &rarr; ${f.destination}</span></span>
+      <span>${short(f.depart)}, ${Math.round((new Date(f.ret) - new Date(f.depart)) / 864e5)} nights</span><span>${esc(f.carrier.slice(0, 2).map(airlineName).join(" + ") || "")}</span>
+      <span><b class="${f.sale ? "salecolor" : ""}">${money(f.price)}</b> ${f.typical > f.price ? `<s class="muted small">${money(f.typical)}</s>` : ""}</span>
+      <span class="muted">${f.rangeLow ? `${money(f.rangeLow)} to ${money(f.rangeHigh)}` : ""}</span>
+      <span style="text-align:right"><span class="badge${f.sale ? " sale" : ""}">${f.pct != null ? `-${f.pct}%` : ""}</span></span></a>`).join("")}</div>`;
+  const show = (list) => view === "list" ? table(list) : `<div class="fares">${list.map((f) => fareCard(f)).join("")}</div>`;
   const body = `
-    <h1>Deals</h1>
-    <p class="lede">Every route that's on sale right now, then the ones getting close. Updated ${ago(checkedAt)}. Tap a deal for its price history and every date.</p>
+    <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px">
+      <div class="row between"><div><div class="small muted">All fares &middot; updated ${ago(checkedAt)}</div>
+        <h1 style="font-size:24px;margin:4px 0 0">${s.length} routes on sale${s[0] ? `. ${esc(CITY[s[0].destination] || s[0].destination)} has the biggest drop at ${s[0].pct}% under normal.` : " right now."}</h1></div>
+        <div class="row" style="gap:6px"><a class="pill${view === "cards" ? " on" : ""}" href="${q("cards")}">Cards</a><a class="pill${view === "list" ? " on" : ""}" href="${q("list")}">List</a></div></div>
+    </section>
     <div class="pills">${pills}</div>
     ${origins.length > 1 ? `<form method="get" class="filters">${region !== "all" ? `<input type="hidden" name="region" value="${esc(region)}">` : ""}
-      <select name="from" onchange="this.form.submit()" aria-label="From"><option value="">From anywhere</option>
+      ${view === "list" ? `<input type="hidden" name="view" value="list">` : ""}<select name="from" onchange="this.form.submit()" aria-label="From"><option value="">From anywhere</option>
       ${origins.map((o) => `<option value="${o}"${o === from ? " selected" : ""}>From ${esc(CITY[o] || o)}</option>`).join("")}</select></form>` : ""}
     <h2>On sale <span class="muted" style="font-weight:500">${s.length}</span></h2>
     <p class="muted small" style="margin-top:-4px">Below the usual range, at least 30% under the typical price, and $150+ saved.</p>
-    ${s.length ? `<div class="fares">${s.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Nothing on sale here right now. Sales come and go fast, so check back.</div>`}
+    ${s.length ? show(s) : `<div class="card empty muted">Nothing on sale here right now. Sales come and go fast, so check back.</div>`}
     <h2 style="margin-top:34px">Getting close <span class="muted" style="font-weight:500">${c.length}</span></h2>
     <p class="muted small" style="margin-top:-4px">15% or more under the typical price, but not a full sale.</p>
-    ${c.length ? `<div class="fares">${c.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">None right now.</div>`}
+    ${c.length ? show(c) : `<div class="card empty muted">None right now.</div>`}
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Get these in your inbox</b>
       <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/start">Get free alerts</a></div>`}`;
   return page("Deals: Seatdip", body, { wide: true, me, active: "deals", description: "Flights on sale right now, compared to Google's typical price." });

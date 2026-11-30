@@ -5,7 +5,7 @@
 // The app uses the same two steps through /api/v1/auth/*.
 import { dispatch } from "./github.js";
 import { codeEmail, sendMail } from "./mail.js";
-import { esc, page, redirect } from "./ui.js";
+import { esc, page, redirect, authSplit } from "./ui.js";
 
 const CODE_MINUTES = 15;
 const MAX_TRIES = 5;
@@ -87,7 +87,7 @@ export function signinPage(url, me) {
       <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
         <div style="margin-top:10px"><a class="btn" href="/start">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
-  return page("Sign in: Seatdip", body, { me, active: "signin" });
+  return page("Sign in: Seatdip", authSplit(body), { me, active: "signin", bare: true });
 }
 
 export function codePage(url) {
@@ -105,7 +105,7 @@ export function codePage(url) {
       </form>
       <p class="muted small">Nothing yet? Check spam, or <a href="/signin">send a new code</a>.</p>
     </div>`;
-  return page("Enter your code: Seatdip", body, { active: "signin" });
+  return page("Enter your code: Seatdip", authSplit(body), { active: "signin", bare: true });
 }
 
 export async function handleCodeStart(request, env, ctx, form) {

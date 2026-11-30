@@ -135,7 +135,7 @@ async function route(request, env, ctx) {
     }
     const msg = url.searchParams.get("m");
     if (method === "GET" && parts[2] === "fares") return remember(await accountFares(env, user, base, url, msg), user);
-    if (method === "GET" && parts[2] === "routes") return remember(await accountRoutes(env, user, base, msg), user);
+    if (method === "GET" && parts[2] === "routes") return remember(await accountRoutes(env, user, base, msg, url.searchParams.get("tab") === "map" ? "map" : "list"), user);
     if (method === "GET" && parts[2] === "settings") return remember(await accountSettings(env, user, base, msg), user);
     if (method === "GET" && parts[2] === "trips") return remember(await accountTrips(env, user, base, msg), user);
     if (method === "POST" && parts[2] === "delete") {
@@ -162,8 +162,8 @@ async function route(request, env, ctx) {
     if (method === "POST") {
       const form = await readForm(request);
       const result = await userAction(env, user, parts.slice(2).join("/"), form);
-      const back = { routes: "/routes", settings: "/settings", fares: "/fares", trips: "/trips" }[form.get("back")] || "";
-      return redirect(`${base}${back}?m=${encodeURIComponent(result)}`);
+      const back = { routes: "/routes", map: "/routes?tab=map", settings: "/settings", fares: "/fares", trips: "/trips" }[form.get("back")] || "";
+      return redirect(`${base}${back}${back.includes("?") ? "&" : "?"}m=${encodeURIComponent(result)}`);
     }
   }
 

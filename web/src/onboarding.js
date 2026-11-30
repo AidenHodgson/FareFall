@@ -5,7 +5,7 @@
 import PLACES_DATA from "../../data/places.json";
 import { AIRLINES, CITY, NEARBY, SIGNUP_ORIGINS, regionOf } from "./data.js";
 import { SCHOOLS, SCHOOL_KEYS } from "./schools.js";
-import { esc, page } from "./ui.js";
+import { esc, page, authSplit } from "./ui.js";
 
 const VIBES = PLACES_DATA.vibes;
 const NIGHTS = { us: [3, 5], canada: [3, 6], caribbean: [4, 7], latam: [4, 8], europe: [5, 10], asia: [7, 14], other: [7, 14] };
@@ -89,5 +89,5 @@ export function startPage(url, signupsOpen) {
       next.onclick=function(){if(i<steps.length-1){i++;show()}};back.onclick=function(){if(i){i--;show()}};
       document.documentElement.classList.add("js");show()})();
     </script>`;
-  return page("Get started: Seatdip", body, { active: "signup", description: "Set up free flight sale alerts in a minute." });
+  return page("Get started: Seatdip", authSplit(body), { active: "signup", bare: true, description: "Set up free flight sale alerts in a minute." });
 }

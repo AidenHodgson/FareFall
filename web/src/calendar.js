@@ -82,7 +82,7 @@ export async function calendarPage(env, url, me) {
   if (!/^\d{4}-\d{2}$/.test(m) || m < today.slice(0, 7)) m = today.slice(0, 7);
   const start = `${m}-01`, end = `${m}-${daysIn(m)}`;
   const dayQ = url.searchParams.get("day");
-  const day = dayQ && dayQ.startsWith(m) ? dayQ : null;
+  let day = dayQ && dayQ.startsWith(m) ? dayQ : null;
 
   const [{ results: fares }, { results: weekends }, { results: trips }, { results: origins }] = await Promise.all([
     env.DB.prepare(
@@ -101,6 +101,8 @@ export async function calendarPage(env, url, me) {
   for (const f of weekends) (byDay[f.depart_date] ||= []).push({ ...f, kind: "weekend" });
   const best = Object.fromEntries(Object.entries(byDay).map(([d, l]) => [d, Math.min(...l.map((x) => x.price))]));
   const tier = tiers(Object.values(best));
+  const cheapTo = Object.fromEntries(Object.entries(byDay).map(([d, l]) => [d, l.reduce((a, b) => (b.price < a.price ? b : a)).destination]));
+  if (!day) day = Object.entries(best).filter(([d]) => d >= today).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
   const sale = (f) => f.typical && f.range_low && f.price < f.range_low && (f.typical - f.price) / f.typical >= 0.3 && f.typical - f.price >= 150;
   const q = (o) => {
     const p = new URLSearchParams({ from: origin, school, m, ...o });
@@ -115,7 +117,7 @@ export async function calendarPage(env, url, me) {
     const list = byDay[d] || [];
     const cls = [d < today ? "past" : "", best[d] ? `has ${tier(best[d])}` : "", br ? "brk" : "", d === day ? "sel" : "",
       list.some(sale) ? "onsale" : ""].filter(Boolean).join(" ");
-    const html = (best[d] ? `<span class="cp">${money(best[d])}</span>` : "")
+    const html = (best[d] ? `<span class="cp">${money(best[d])}</span><span class="cto">${esc(CITY[cheapTo[d]] || cheapTo[d])}</span>` : "")
       + (hol ? `<span class="ch">${esc(hol)}</span>` : "") + (booked ? `<span class="cb">Trip</span>` : "")
       + (list.some((x) => x.kind === "weekend") ? `<span class="cw">Wknd</span>` : "");
     return { cls, html, href: best[d] || booked || hol ? q({ day: d }) : null };
@@ -127,34 +129,42 @@ export async function calendarPage(env, url, me) {
   const dayList = day ? dayDetail(day, byDay[day] || [], trips.filter((t) => t.depart_date <= day && day <= t.return_date), origin, school) : "";
 
   const body = `
-    <h1>Calendar</h1>
-    <p class="lede">The cheapest round trip leaving each day from ${esc(CITY[origin] || origin)}, with your school breaks, holidays, weekend trips${me ? " and your booked trips" : ""} on one calendar.</p>
-    <form method="get" action="/calendar" class="filters">
-      <input type="hidden" name="m" value="${m}">
-      <select name="from" onchange="this.form.submit()" aria-label="From">${originOpts.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select>
-      <select name="school" onchange="this.form.submit()" aria-label="School"><option value="">No school breaks</option>${SCHOOL_KEYS.map((k) => `<option value="${k}"${k === school ? " selected" : ""}>${esc(SCHOOLS[k].name)} breaks</option>`).join("")}</select>
-      <noscript><button class="small">Go</button></noscript>
-    </form>
-    <div class="row between nowrap calnav">
-      ${m > today.slice(0, 7) ? `<a class="btn ghost small" href="${q({ m: monthAdd(m, -1), day: "" })}">&lsaquo; ${monthName(monthAdd(m, -1)).split(" ")[0]}</a>` : "<span></span>"}
-      <b>${monthName(m)}</b>
-      ${m < monthAdd(today.slice(0, 7), 11) ? `<a class="btn ghost small" href="${q({ m: monthAdd(m, 1), day: "" })}">${monthName(monthAdd(m, 1)).split(" ")[0]} &rsaquo;</a>` : "<span></span>"}
-    </div>
-    ${grid}
-    <div class="legend small muted"><span><i class="lg t1"></i>Cheapest third</span><span><i class="lg brk"></i>School break</span><span><i class="lg sale"></i>Has a sale</span><span>Wknd: Friday to Sunday trip</span></div>
-    ${breaksHere.map((b) => `<a class="card row between nowrap" style="text-decoration:none;color:var(--ink)" href="/breaks/${school}/${b.key}?from=${origin}">
-      <div><b>${esc(SCHOOLS[school].name)} ${esc(b.name.toLowerCase())}</b><div class="muted small">${niceDate(b.start)} to ${niceDate(b.end)}${b.approx ? " (estimated)" : ""}</div></div><span class="muted">Fares that fit &rsaquo;</span></a>`).join("")}
-    ${dayList}
-    ${Object.keys(best).length ? "" : `<div class="card empty muted">No fares from ${esc(CITY[origin] || origin)} leaving in ${monthName(m)} yet. Each check adds more dates.</div>`}
-    <p class="muted small">School dates come from each school's published calendar (checked ${esc("Nov 2026")}). Summer dates are estimates until schools post them, so check yours before booking.</p>`;
-  return page(`Calendar: Seatdip`, body, { me, active: "calendar", description: "Cheapest flights by day, school breaks, holidays and weekend trips on one calendar." });
+    <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px">
+      <div class="row between"><div><div class="small muted">Calendar &middot; prices, school breaks and holidays in one place</div>
+        <h1 style="font-size:24px;margin:4px 0 0">The cheapest round trip leaving each day from ${esc(CITY[origin] || origin)}.</h1></div>
+      <form method="get" action="/calendar" class="row" style="gap:8px">
+        <input type="hidden" name="m" value="${m}">
+        <select name="from" onchange="this.form.submit()" aria-label="From" style="width:auto">${originOpts.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select>
+        <select name="school" onchange="this.form.submit()" aria-label="School" style="width:auto"><option value="">No school breaks</option>${SCHOOL_KEYS.map((k) => `<option value="${k}"${k === school ? " selected" : ""}>${esc(SCHOOLS[k].name)} breaks</option>`).join("")}</select>
+        <noscript><button class="small">Go</button></noscript>
+      </form></div>
+    </section>
+    <div class="dash">
+      <section class="glass panel dmain calcard">
+        <div class="row between nowrap calnav" style="margin:0 0 10px">
+          ${m > today.slice(0, 7) ? `<a class="btn ghost small" href="${q({ m: monthAdd(m, -1), day: "" })}">&lsaquo; ${monthName(monthAdd(m, -1)).split(" ")[0]}</a>` : "<span></span>"}
+          <b style="font-size:20px">${monthName(m)}</b>
+          ${m < monthAdd(today.slice(0, 7), 11) ? `<a class="btn ghost small" href="${q({ m: monthAdd(m, 1), day: "" })}">${monthName(monthAdd(m, 1)).split(" ")[0]} &rsaquo;</a>` : "<span></span>"}
+        </div>
+        ${grid}
+        <div class="legend small muted"><span><i class="lg t1"></i>Cheapest third</span><span><i class="lg brk"></i>School break</span><span><i class="lg sale"></i>Has a sale</span><span>Wknd: Friday to Sunday trip</span><span>Tap a day for every place</span></div>
+        ${Object.keys(best).length ? "" : `<div class="muted small" style="margin-top:8px">No fares from ${esc(CITY[origin] || origin)} leaving in ${monthName(m)} yet. Each check adds more dates.</div>`}
+      </section>
+      <aside class="daside">
+        <section class="glass panel">${dayList || `<h2>Pick a day</h2><p class="muted small" style="margin:0">Tap any day with a price to see every place you can go.</p>`}</section>
+        ${breaksHere.map((b) => `<a class="glass panel row between nowrap" style="text-decoration:none;color:var(--ink)" href="/breaks/${school}/${b.key}?from=${origin}">
+          <div><b>${esc(SCHOOLS[school].name)} ${esc(b.name.toLowerCase())}</b><div class="muted small">${niceDate(b.start)} to ${niceDate(b.end)}${b.approx ? " (estimated)" : ""}</div></div><span class="muted">Fares &rsaquo;</span></a>`).join("")}
+        <p class="muted small" style="margin:0 6px">School dates come from each school's published calendar (checked Nov 2026). Summer dates are estimates until schools post them, so check yours before booking.</p>
+      </aside>
+    </div>`;
+  return page(`Calendar: Seatdip`, body, { me, wide: true, active: "calendar", description: "Cheapest flights by day, school breaks, holidays and weekend trips on one calendar." });
 }
 
 function dayDetail(day, list, trips, origin, school) {
   const br = school ? breakOn(school, day) : null;
   const hol = HOLIDAYS[day];
-  const sorted = [...list].sort((a, b) => a.price - b.price).slice(0, 25);
-  return `<h2>${niceDate(day)}${hol ? ` &middot; ${esc(hol)}` : ""}</h2>
+  const sorted = [...list].sort((a, b) => a.price - b.price).slice(0, 12);
+  return `<div class="small muted">Leaving ${esc(CITY[origin] || origin)} &middot; ${list.length} place${list.length === 1 ? "" : "s"} priced</div><h2 style="font-size:20px;margin:2px 0 6px">${niceDate(day)}${hol ? ` &middot; ${esc(hol)}` : ""}</h2>
     ${br ? `<p class="muted small" style="margin-top:-4px">During ${esc(SCHOOLS[school].name)} ${esc(br.name.toLowerCase())}.</p>` : ""}
     ${trips.map((t) => `<div class="card"><b>Your trip:</b> ${esc(CITY[t.origin] || t.origin)} to ${esc(CITY[t.destination] || t.destination)}, ${niceDate(t.depart_date)} to ${niceDate(t.return_date)}. Paid ${money(t.price_paid)}${t.last_price ? `, now ${money(t.last_price)}` : ""}.</div>`).join("")}
     ${sorted.length ? `<div class="card dates">${sorted.map((f) => {

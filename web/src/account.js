@@ -11,11 +11,20 @@ import {
 } from "./data.js";
 import { HOLIDAYS, SCHOOLS, addDays, breaksFor, isoToday, schoolSelect } from "./schools.js";
 import { VIBES } from "./finder.js";
+import { COORDS } from "./places.js";
 import { ago, chatOn, esc, money, niceDate, page } from "./ui.js";
 
 function subnav(base, on) {
   const tabs = [["home", base, "Home"], ["fares", `${base}/fares`, "Fares"], ["routes", `${base}/routes`, "Routes"], ["trips", `${base}/trips`, "Trips"], ["settings", `${base}/settings`, "Settings"]];
   return `<div class="subnav">${tabs.map(([k, h, n]) => `<a href="${h}" class="${k === on ? "on" : ""}">${n}</a>`).join("")}</div>`;
+}
+
+// Turn "<h2>..</h2> card" runs into glass panels laid out in columns
+function panels(body, cols = 3) {
+  const i = body.indexOf("<h2");
+  const head = body.slice(0, i), rest = body.slice(i);
+  const chunks = rest.split(/(?=<h2[ >])/).filter((c) => c.trim());
+  return `${head}<div class="cols c${cols}">${chunks.map((c) => `<section class="glass panel colitem">${c}</section>`).join("")}</div>`;
 }
 
 function shell(user, base, on, title, body, msg, wide = false) {
@@ -159,34 +168,102 @@ export async function accountFares(env, user, base, url, msg) {
   return shell(user, base, "fares", "Your fares", body, msg);
 }
 
-export async function accountRoutes(env, user, base, msg) {
+// Big airports that aren't Seatdip destinations, for the route map
+const MAP_EXTRA = { ATL: [33.64, -84.43], CLT: [35.21, -80.94], BNA: [36.12, -86.68], BHM: [33.56, -86.75], CHA: [35.04, -85.2], SAV: [32.13, -81.2],
+  JFK: [40.64, -73.78], LAX: [33.94, -118.41], ORD: [41.98, -87.9], DFW: [32.9, -97.04], DEN: [39.86, -104.67], SFO: [37.62, -122.38], SEA: [47.45, -122.31],
+  MIA: [25.8, -80.29], BOS: [42.36, -71.0], LAS: [36.08, -115.15], IAH: [29.98, -95.34], MCO: [28.43, -81.31], DCA: [38.85, -77.04], MSP: [44.88, -93.22],
+  FRA: [50.03, 8.57], PVG: [31.14, 121.81], DXB: [25.25, 55.36], DOH: [25.27, 51.61], MEX: [19.44, -99.07], GRU: [-23.43, -46.47], EZE: [-34.82, -58.54],
+  BOG: [4.7, -74.15], LIM: [-12.02, -77.11], SCL: [-33.39, -70.79], JNB: [-26.14, 28.24], CPT: [-33.97, 18.6], CAI: [30.12, 31.41], NBO: [-1.32, 36.93],
+  SYD: [-33.94, 151.18], MEL: [-37.67, 144.84], AKL: [-37.01, 174.79], BOM: [19.09, 72.87], PEK: [40.08, 116.58] };
+const EXTRA_NAMES = { DXB: "Dubai", DOH: "Doha", MEX: "Mexico City", GRU: "Sao Paulo", EZE: "Buenos Aires", BOG: "Bogota", LIM: "Lima", SCL: "Santiago",
+  JNB: "Johannesburg", CPT: "Cape Town", CAI: "Cairo", NBO: "Nairobi", SYD: "Sydney", MEL: "Melbourne", AKL: "Auckland", BOM: "Mumbai", PEK: "Beijing",
+  FRA: "Frankfurt", PVG: "Shanghai", LAX: "Los Angeles", SFO: "San Francisco", SEA: "Seattle", LAS: "Las Vegas", IAH: "Houston", MCO: "Orlando", MSP: "Minneapolis" };
+
+export async function accountRoutes(env, user, base, msg, tab = "list") {
   const { watches, fares } = await loadUser(env, user);
   const lowBy = Object.fromEntries(fares.map((f) => [`${f.origin}-${f.destination}`, f]));
-  const body = `
-    <h1>Your routes <span class="muted" style="font-weight:500">${watches.length}</span></h1>
-    <p class="lede">Tap a route to change its trip length, cabin, stops or how big a drop counts as a sale.</p>
+  const homes = {};
+  for (const w of watches) homes[w.origin] = (homes[w.origin] || 0) + 1;
+  const home = Object.entries(homes).sort((a, b) => b[1] - a[1])[0]?.[0] || DEFAULT_ORIGIN;
+  const tabs = `<div class="row" style="gap:6px"><a class="pill${tab === "list" ? " on" : ""}" href="${base}/routes">Your routes</a><a class="pill${tab === "map" ? " on" : ""}" href="${base}/routes?tab=map">Route map</a></div>`;
+  const head = `<section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="row between">
+      <div><div class="small muted">Routes and alerts &middot; from ${esc(CITY[home] || home)} (${home})</div>
+      <h1 style="font-size:24px;margin:4px 0 0">You're watching ${watches.filter((w) => w.active).length} routes.${tab === "map" ? " Tap any airport to add it." : ""}</h1></div>${tabs}</div></section>`;
+  if (tab === "map") {
+    const coords = { ...Object.fromEntries(Object.entries(COORDS)), ...MAP_EXTRA };
+    const byDest = {};
+    for (const w of watches) if (w.origin === home) byDest[w.destination] = w;
+    const pts = Object.entries(coords).filter(([c]) => c !== home).map(([c, [lat, lon]]) => {
+      const w = byDest[c], f = lowBy[`${home}-${c}`];
+      return { c, n: CITY[c] || EXTRA_NAMES[c] || c, lat, lon, w: w ? w.id : 0, a: w ? w.active : 0, nights: w ? `${w.min_nights} to ${w.max_nights}` : "", p: f ? f.price : 0, s: f && f.sale ? 1 : 0 };
+    });
+    const hc = coords[home] || MAP_EXTRA.ATL;
+    const body = `${head}
+    <section class="glass" style="border-radius:26px;padding:8px;position:relative">
+      <div id="map" style="height:min(72vh,640px);border-radius:20px;overflow:hidden;background:#0b1218"></div>
+      <div class="maplegend"><span><i style="background:#f6a46b"></i>Home</span><span><i style="background:#9fe3c4"></i>Watching</span><span><i style="background:#c7d3d9"></i>Tap to add</span></div>
+    </section>
+    <form id="mapform" method="post" style="display:none"><input type="hidden" name="back" value="map"><input type="hidden" name="origin" value="${home}"><input type="hidden" name="destinations" id="mf-dest"><input type="hidden" name="min_nights" value="5"><input type="hidden" name="max_nights" value="10"></form>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+    <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+    <script>
+    (function(){
+      var PTS=${JSON.stringify(pts)}, HOME=${JSON.stringify({ c: home, lat: hc[0], lon: hc[1] })}, BASE=${JSON.stringify(base)};
+      if(!window.maplibregl){document.getElementById("map").innerHTML='<div class="muted" style="padding:30px">The map could not load. Your routes are on the other tab.</div>';return}
+      var map=new maplibregl.Map({container:"map",style:"https://tiles.openfreemap.org/styles/dark",center:[-30,32],zoom:1.5,attributionControl:{compact:true}});
+      map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+      function arc(a,b){var r=Math.PI/180,p1=[a[0]*r,a[1]*r],p2=[b[0]*r,b[1]*r],d=2*Math.asin(Math.sqrt(Math.pow(Math.sin((p2[1]-p1[1])/2),2)+Math.cos(p1[1])*Math.cos(p2[1])*Math.pow(Math.sin((p2[0]-p1[0])/2),2))),out=[];
+        if(!d)return[a,b];for(var i=0;i<=64;i++){var f=i/64,A=Math.sin((1-f)*d)/Math.sin(d),B=Math.sin(f*d)/Math.sin(d),x=A*Math.cos(p1[1])*Math.cos(p1[0])+B*Math.cos(p2[1])*Math.cos(p2[0]),y=A*Math.cos(p1[1])*Math.sin(p1[0])+B*Math.cos(p2[1])*Math.sin(p2[0]),z=A*Math.sin(p1[1])+B*Math.sin(p2[1]);
+          var lon=Math.atan2(y,x)/r,lat=Math.atan2(z,Math.sqrt(x*x+y*y))/r;if(out.length&&Math.abs(lon-out[out.length-1][0])>180)lon+=lon<0?360:-360;out.push([lon,lat])}return out}
+      var h=[HOME.lon,HOME.lat];
+      map.on("load",function(){
+        map.addSource("arcs",{type:"geojson",data:{type:"FeatureCollection",features:PTS.filter(function(p){return p.w&&p.a}).map(function(p){return{type:"Feature",properties:{c:p.c},geometry:{type:"LineString",coordinates:arc(h,[p.lon,p.lat])}}})}});
+        map.addLayer({id:"arcs-base",type:"line",source:"arcs",paint:{"line-color":"#9fe3c4","line-opacity":.25,"line-width":1.2}});
+        map.addLayer({id:"arcs-dash",type:"line",source:"arcs",paint:{"line-color":"#9fe3c4","line-opacity":.8,"line-width":1.4,"line-dasharray":[0,4,3]}});
+        map.addSource("pts",{type:"geojson",data:{type:"FeatureCollection",features:PTS.map(function(p){return{type:"Feature",properties:p,geometry:{type:"Point",coordinates:[p.lon,p.lat]}}})}});
+        map.addLayer({id:"pts-hit",type:"circle",source:"pts",paint:{"circle-radius":11,"circle-opacity":0}});
+        map.addLayer({id:"pts",type:"circle",source:"pts",paint:{"circle-radius":["case",["==",["get","w"],0],3.5,5],"circle-color":["case",["==",["get","w"],0],"#c7d3d9",["==",["get","s"],1],"#9fe3c4","#9fe3c4"],"circle-stroke-color":"#0b1218","circle-stroke-width":1.5}});
+        map.addLayer({id:"pts-label",type:"symbol",source:"pts",minzoom:3,layout:{"text-field":["get","n"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top"},paint:{"text-color":"#c7d3d9","text-halo-color":"#0b1218","text-halo-width":1.2}});
+        var el=document.createElement("div");el.className="homepin";new maplibregl.Marker({element:el}).setLngLat(h).addTo(map);
+        var seq=[[0,4,3],[.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,.5],[3,4,0],[0,.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,.5]],k=-1;
+        setInterval(function(){k=(k+1)%seq.length;if(map.getLayer("arcs-dash"))map.setPaintProperty("arcs-dash","line-dasharray",seq[k])},90);
+        map.on("mouseenter","pts-hit",function(){map.getCanvas().style.cursor="pointer"});map.on("mouseleave","pts-hit",function(){map.getCanvas().style.cursor=""});
+        map.on("click","pts-hit",function(e){var p=e.features[0].properties;var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+          var html='<div class="pop"><b>'+esc(p.n)+'</b> <span class="muted">'+esc(p.c)+'</span><div class="small" style="margin:4px 0 10px;color:'+(p.w?'#9fe3c4':'#a6b6bf')+'">'+(p.w?(p.p?'Watching. Best round trip now: $'+Number(p.p).toLocaleString():'Watching. Prices come with the next check.')+(p.nights?'<br>'+esc(p.nights)+' nights':''):'Not watched yet')+'</div>'+
+            (p.w?'<button data-del="'+p.w+'" class="ghost small">Stop watching</button> <a class="small" href="/r/'+HOME.c+'-'+esc(p.c)+'">Prices &rsaquo;</a>':'<button data-add="'+esc(p.c)+'" class="small">Watch from '+HOME.c+'</button>')+'</div>';
+          new maplibregl.Popup({closeButton:true,maxWidth:"260px"}).setLngLat(e.features[0].geometry.coordinates).setHTML(html).addTo(map)});
+      });
+      document.addEventListener("click",function(e){var t=e.target,f=document.getElementById("mapform");
+        if(t.dataset&&t.dataset.add){document.getElementById("mf-dest").value=t.dataset.add;f.action=BASE+"/add";f.submit()}
+        if(t.dataset&&t.dataset.del){f.action=BASE+"/watch/"+t.dataset.del+"/delete";f.submit()}});
+    })();
+    </script>`;
+    return shell(user, base, "routes", "Route map", body, msg, true);
+  }
+  const body = `${head}
+    <div class="dash"><div class="dmain">
     ${routesList(watches, base, lowBy)}
-
-    <h2 id="add">Add routes</h2>
-    <form method="post" action="${base}/add" class="card stack">
+    </div><aside class="daside">
+    <section class="glass panel" id="add"><h2>Add an airport</h2>
+    <form method="post" action="${base}/add" class="stack">
       <input type="hidden" name="back" value="routes">
       <div class="row">
-        <label style="max-width:110px">From <input name="origin" list="airports" value="${esc(watches[0]?.origin || DEFAULT_ORIGIN)}" required maxlength="3" class="code"></label>
-        <label>To <input name="destinations" list="airports" placeholder="FCO, LIS, ATH" required></label>
+        <label style="max-width:96px">From <input name="origin" list="airports" value="${esc(home)}" required maxlength="3" class="code"></label>
+        <label>To <input name="destinations" list="airports" placeholder="City code, like LIS" required></label>
       </div>
-      <p class="muted small" style="margin:-4px 0 0">Any 3-letter airport code works. Several at once is fine.</p>
-      ${optionFields({ cabin: "ECONOMY", min_nights: 5, max_nights: 10, months_ahead: 6, drop_pct: 30, max_price: "" })}
+      <p class="muted small" style="margin:-4px 0 0">Any 3-letter airport code works. Several at once is fine, like FCO, LIS, ATH. Or <a href="${base}/routes?tab=map">tap one on the map</a>.</p>
+      <details><summary class="small muted" style="cursor:pointer">Trip length, cabin and more</summary><div class="stack" style="margin-top:10px">${optionFields({ cabin: "ECONOMY", min_nights: 5, max_nights: 10, months_ahead: 6, drop_pct: 30, max_price: "" })}</div></details>
       <button>Add</button>
-    </form>
-
-    <h2>Route packs</h2>
-    <p class="muted small" style="margin-top:-4px">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
+    </form></section>
+    <section class="glass panel"><h2>Route packs</h2>
+    <p class="muted small" style="margin:0 0 8px">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
     <div class="stack">
       ${packCard(base, "starter", "Starter routes", `${DEFAULT_ROUTES.length} popular trips to Europe, Canada and Asia`, DEFAULT_ROUTES.map(([d]) => d), watches)}
       ${Object.entries(PACKS).map(([k, pk]) => packCard(base, k, pk.name, pk.blurb, pk.dests, watches)).join("")}
-    </div>
+    </div></section>
+    </aside></div>
     <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>`;
-  return shell(user, base, "routes", "Your routes", body, msg);
+  return shell(user, base, "routes", "Your routes", body, msg, true);
 }
 
 export async function accountTrips(env, user, base, msg) {
@@ -242,8 +319,11 @@ export async function accountTrips(env, user, base, msg) {
       </div>
       <button>Add budget watch</button>
     </form>
+    <h2>How a drop alert works</h2>
+    <div class="card"><p class="small" style="margin:0;color:#c7d3d9;line-height:1.6">Delta, United, American, Southwest and Alaska don't charge to change most main cabin tickets. If the same flight gets cheaper, you can often rebook and keep the difference as a travel credit. Basic economy usually can't be changed.</p>
+      <p class="small muted" style="margin:10px 0 0">Seatdip only reads prices. It never books, changes or cancels anything for you.</p></div>
     <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>`;
-  return shell(user, base, "trips", "Trips", body, msg);
+  return shell(user, base, "trips", "Trips", panels(body.replace("<h1>Trips</h1>", `<section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="small muted">Trips &middot; flights you already booked, and budget watches</div><h1 style="font-size:24px;margin:4px 0 0">${trips.length ? `Seatdip is re-checking ${trips.length} booked trip${trips.length > 1 ? "s" : ""}.` : "Add a trip you booked and Seatdip tells you if the price drops."}</h1></section>`), 3), msg, true);
 }
 
 export async function accountSettings(env, user, base, msg) {
@@ -293,7 +373,7 @@ export async function accountSettings(env, user, base, msg) {
       <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my Seatdip account</label>
       <button class="danger">Delete my account</button>
     </form>`;
-  return shell(user, base, "settings", "Settings", body, msg);
+  return shell(user, base, "settings", "Settings", panels(body.replace("<h1>Settings</h1>", `<section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="small muted">Settings &middot; signed in as ${esc(user.email)}</div><h1 style="font-size:24px;margin:4px 0 0">Your account, where you fly from, and what Seatdip knows about you.</h1></section>`), 3), msg, true);
 }
 
 export async function loadUser(env, user) {

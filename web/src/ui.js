@@ -58,6 +58,20 @@ function navItems(me) {
     ["calendar", "/calendar", "Calendar", "calendar"], ["weekends", "/weekends", "Weekends", "weekends"]];
 }
 
+// Logged-out screens (sign in, code, sign up): a pitch panel on the left, the form on the right
+export function authSplit(inner) {
+  return `<div class="split">
+    <section class="glass pitch">
+      <a href="/" class="logo"><span class="mark">${FAVICON}</span>Seatdip</a>
+      <h1 class="pitch-h">Flight sales from your airport, the hour they happen.</h1>
+      <p class="pitch-p">Seatdip checks Google Flights every hour and emails you when a route you care about drops 30% or more under its normal price. Free, no ads.</p>
+      <div class="pitch-list"><div class="li"><span>Prices checked</span><b>Every hour</b></div><div class="li"><span>Sign in</span><b>Email code, no password</b></div><div class="li"><span>Cost</span><b>Free</b></div></div>
+      <a class="small" href="/deals" style="margin-top:auto">See today's deals without an account &rsaquo;</a>
+    </section>
+    <section class="glass formside">${inner}</section>
+  </div>`;
+}
+
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false } = {}) {
   const items = navItems(me);
   const on = active === "you" ? "you-home" : active === "you-fares" ? "deals" : active;
@@ -168,6 +182,31 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .askrow input{border:0;background:transparent;padding:6px 0}.askrow input:focus{outline:none}
 .orb{width:20px;height:20px;border-radius:99px;background:conic-gradient(#9fe3c4,#7aa2ff,#f6a46b,#9fe3c4)}
 .salecolor{color:var(--sale)}
+.bare .content{max-width:1200px}
+.maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
+.maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
+.homepin{width:14px;height:14px;border-radius:99px;background:#f6a46b;box-shadow:0 0 0 0 rgba(246,164,107,.7);animation:pin 2s infinite}
+@keyframes pin{0%{box-shadow:0 0 0 0 rgba(246,164,107,.7)}100%{box-shadow:0 0 0 18px rgba(246,164,107,0)}}
+.maplibregl-popup-content{background:rgba(11,18,24,.94)!important;color:#eef3f5;border:1px solid rgba(255,255,255,.14);border-radius:16px!important;padding:12px 14px!important}
+.maplibregl-popup-tip{border-top-color:rgba(11,18,24,.94)!important;border-bottom-color:rgba(11,18,24,.94)!important}
+.maplibregl-popup-close-button{color:#a6b6bf}
+.daside .routes,.dmain .routes{margin:0}
+.calcard .cd{min-height:84px;padding:6px 8px}.calcard .cd .cp{font-size:15px}.cd .cto{font-size:11px;color:#c7d3d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calcard .calhead span{padding-bottom:4px}
+.cols{columns:3 300px;column-gap:16px}.cols.c2{columns:2 380px}
+.colitem{break-inside:avoid;margin:0 0 16px;display:block}.colitem h2{margin:0 0 6px;font-size:16px}
+.panel .card,.panel .routes{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;margin:10px 0 0;border-radius:0}
+.split{display:flex;gap:20px;min-height:calc(100vh - 120px);align-items:stretch}
+.pitch{flex:1 1 0;border-radius:28px;padding:36px;display:flex;flex-direction:column;gap:16px}.pitch .logo{padding:0}
+.pitch-h{font-size:40px;line-height:1.15;max-width:16ch;margin:18px 0 0}.pitch-p{font-size:16px;color:#c7d3d9;max-width:44ch;margin:0}
+.pitch-list{max-width:420px}
+.formside{flex:0 1 480px;border-radius:28px;padding:40px;display:flex;flex-direction:column;justify-content:center}
+.formside .card{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.formside .onboard{max-width:none}
+@media (max-width:860px){.split{flex-direction:column}.pitch{display:none}.formside{padding:26px 20px;flex:1 1 auto}}
+.dealtable{padding:6px 18px}.dt{display:grid;grid-template-columns:1.7fr 1fr 1.1fr .9fr 1.1fr .6fr;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);text-decoration:none;color:var(--ink);font-size:14px}
+.dt.head{border-top:0;font-size:12px;color:var(--muted)}a.dt:hover{background:rgba(255,255,255,.03)}
+@media (max-width:760px){.dt{grid-template-columns:1.6fr 1fr .8fr}.dt>span:nth-child(3),.dt>span:nth-child(5),.dt>span:nth-child(2){display:none}}
 .subnav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-6px 0 18px;overflow-x:auto}
 .subnav a{padding:10px 12px;font-weight:600;font-size:15px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .subnav a.on{color:var(--ink);border-bottom-color:var(--ink)}
@@ -244,6 +283,31 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .faq details{border-top:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{color:var(--muted);margin:8px 0 0}
 /* route page */
 .bigprice{font-size:40px;font-weight:850;letter-spacing:-.02em;line-height:1.05}.bigprice.sale,.salecolor{color:var(--sale)}
+.bare .content{max-width:1200px}
+.maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
+.maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
+.homepin{width:14px;height:14px;border-radius:99px;background:#f6a46b;box-shadow:0 0 0 0 rgba(246,164,107,.7);animation:pin 2s infinite}
+@keyframes pin{0%{box-shadow:0 0 0 0 rgba(246,164,107,.7)}100%{box-shadow:0 0 0 18px rgba(246,164,107,0)}}
+.maplibregl-popup-content{background:rgba(11,18,24,.94)!important;color:#eef3f5;border:1px solid rgba(255,255,255,.14);border-radius:16px!important;padding:12px 14px!important}
+.maplibregl-popup-tip{border-top-color:rgba(11,18,24,.94)!important;border-bottom-color:rgba(11,18,24,.94)!important}
+.maplibregl-popup-close-button{color:#a6b6bf}
+.daside .routes,.dmain .routes{margin:0}
+.calcard .cd{min-height:84px;padding:6px 8px}.calcard .cd .cp{font-size:15px}.cd .cto{font-size:11px;color:#c7d3d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calcard .calhead span{padding-bottom:4px}
+.cols{columns:3 300px;column-gap:16px}.cols.c2{columns:2 380px}
+.colitem{break-inside:avoid;margin:0 0 16px;display:block}.colitem h2{margin:0 0 6px;font-size:16px}
+.panel .card,.panel .routes{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;margin:10px 0 0;border-radius:0}
+.split{display:flex;gap:20px;min-height:calc(100vh - 120px);align-items:stretch}
+.pitch{flex:1 1 0;border-radius:28px;padding:36px;display:flex;flex-direction:column;gap:16px}.pitch .logo{padding:0}
+.pitch-h{font-size:40px;line-height:1.15;max-width:16ch;margin:18px 0 0}.pitch-p{font-size:16px;color:#c7d3d9;max-width:44ch;margin:0}
+.pitch-list{max-width:420px}
+.formside{flex:0 1 480px;border-radius:28px;padding:40px;display:flex;flex-direction:column;justify-content:center}
+.formside .card{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.formside .onboard{max-width:none}
+@media (max-width:860px){.split{flex-direction:column}.pitch{display:none}.formside{padding:26px 20px;flex:1 1 auto}}
+.dealtable{padding:6px 18px}.dt{display:grid;grid-template-columns:1.7fr 1fr 1.1fr .9fr 1.1fr .6fr;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);text-decoration:none;color:var(--ink);font-size:14px}
+.dt.head{border-top:0;font-size:12px;color:var(--muted)}a.dt:hover{background:rgba(255,255,255,.03)}
+@media (max-width:760px){.dt{grid-template-columns:1.6fr 1fr .8fr}.dt>span:nth-child(3),.dt>span:nth-child(5),.dt>span:nth-child(2){display:none}}
 .verdict{border-radius:18px;padding:12px 16px;margin:12px 0;font-size:15px}
 .verdict.good{background:var(--sale-soft)}.verdict.good b{color:var(--sale)}
 .verdict.wait{background:var(--warn-soft)}.verdict.wait b{color:var(--warn)}
