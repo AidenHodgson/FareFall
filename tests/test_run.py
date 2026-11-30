@@ -275,3 +275,34 @@ def test_routes_take_turns_when_there_are_many(monkeypatch):
     monkeypatch.setattr(main.mailer, "send", lambda *a: None)
     main.run()
     assert len(seen) == 2  # half the routes this run, the other half next run
+
+
+class ByOrigin:
+    """Different fares from each airport."""
+    def __init__(self, prices, typical=1600, range_low=1300):
+        self.prices, self.typical, self.range_low = prices, typical, range_low
+
+    def check(self, origin, *a):
+        p = self.prices[origin]
+        return {"price": p, "options": [{"price": p, "airlines": ["DL"], "stops": 1}],
+                "typical": self.typical, "range_low": self.range_low, "range_high": 2400}
+
+
+def _nearby_setup(db, savings=150):
+    db.execute("INSERT INTO users (name, email, nearby, nearby_savings) VALUES ('A', 'a@x.com', 'BNA', ?)", [savings])
+    db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'ICN')")
+
+
+def test_nearby_sale_sent_when_it_beats_home(monkeypatch):
+    db = FakeD1(); _nearby_setup(db)
+    sent = _run(monkeypatch, db, ByOrigin({"ATL": 1500, "BNA": 950}))
+    assert len(sent) == 1
+    body = sent[0][3]
+    assert "Nashville to Seoul: $950" in body and "$550 less than from Atlanta" in body
+
+
+def test_nearby_not_sent_when_home_is_almost_as_cheap(monkeypatch):
+    db = FakeD1(); _nearby_setup(db)
+    # both on sale, Nashville only $50 cheaper: you get the Atlanta one, not both
+    sent = _run(monkeypatch, db, ByOrigin({"ATL": 1000, "BNA": 950}))
+    assert len(sent) == 1 and "Atlanta to Seoul: $1,000" in sent[0][3] and "Nashville" not in sent[0][3]

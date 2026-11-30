@@ -131,6 +131,10 @@ GitHub's free schedule often runs late or skips runs, so the Worker has its own 
 
 Each run checks one trip length per route and rotates through the middle, shortest and longest length, so all three get covered every 9 hours without making a run longer. With more than 60 unique routes it checks every 14th day instead of every 10th.
 
+## Nearby airports
+
+In settings, people can pick airports within driving distance of home (the list per home airport, with drive hours, is in `flightwatch/nearby.py` and `web/src/data.js`). Flightwatch then watches all their routes from those airports too. A nearby fare is only sent when it's a real sale on its own and at least $150 (or $100, $200, $300) cheaper than the best fare from home to the same place, and each destination appears once per email, whichever airport is cheapest. Emails label it "Nearby airport" with the drive time and the savings.
+
 ## Airlines
 
 Each person can pick airlines on their settings page. A trip counts for an airline if any flight in it is on that airline, so Delta includes Delta plus a partner leg like KLM or Korean Air. Two modes:

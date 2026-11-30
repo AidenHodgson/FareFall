@@ -114,7 +114,13 @@ CITY = {
     "CLT": "Charlotte", "TPA": "Tampa", "BNA": "Nashville", "RDU": "Raleigh-Durham", "IAD": "Washington",
     "DCA": "Washington", "EWR": "Newark", "PHL": "Philadelphia", "DTW": "Detroit", "MSP": "Minneapolis",
     "DFW": "Dallas", "IAH": "Houston", "AUS": "Austin", "PHX": "Phoenix", "SAV": "Savannah",
-    "CHS": "Charleston", "OPO": "Porto", "SVQ": "Seville", "NAP": "Naples", "DBV": "Dubrovnik",
+    "CHS": "Charleston", "CHA": "Chattanooga", "BHM": "Birmingham", "JAX": "Jacksonville", "MYR": "Myrtle Beach",
+    "GSP": "Greenville-Spartanburg", "ORF": "Norfolk", "MEM": "Memphis", "SDF": "Louisville", "FLL": "Fort Lauderdale",
+    "SRQ": "Sarasota", "RSW": "Fort Myers", "PBI": "West Palm Beach", "BWI": "Baltimore", "RIC": "Richmond",
+    "LGA": "New York LaGuardia", "PVD": "Providence", "MHT": "Manchester", "MDW": "Chicago Midway", "MKE": "Milwaukee",
+    "CLE": "Cleveland", "CMH": "Columbus", "DAL": "Dallas Love", "HOU": "Houston Hobby", "SAT": "San Antonio",
+    "MSY": "New Orleans", "COS": "Colorado Springs", "TUS": "Tucson", "SNA": "Orange County", "BUR": "Burbank",
+    "LGB": "Long Beach", "ONT": "Ontario", "OAK": "Oakland", "SJC": "San Jose", "SMF": "Sacramento", "PDX": "Portland", "OPO": "Porto", "SVQ": "Seville", "NAP": "Naples", "DBV": "Dubrovnik",
     "SPU": "Split", "VCE": "Venice", "PUJ": "Punta Cana", "MBJ": "Montego Bay", "NAS": "Nassau",
     "AUA": "Aruba", "SJO": "San Jose, Costa Rica", "LIR": "Liberia, Costa Rica", "DXB": "Dubai",
     "CPT": "Cape Town", "LIM": "Lima", "GRU": "Sao Paulo", "EZE": "Buenos Aires", "BOG": "Bogota",
@@ -214,7 +220,8 @@ def _card(d, i):
     usual, off = d.get("normal"), d.get("pct_off")
     tr = d.get("trend") or {}
     tone = {"good": (SALE, SALE_SOFT), "rising": (RED, RED_SOFT), "wait": (WARN, WARN_SOFT)}.get(tr.get("tone"), (INK, SOFT))
-    chips = (chip(f"{off}% off usual", SALE, SALE_SOFT) if off else "") + \
+    chips = (chip("Nearby airport", WARN, WARN_SOFT) if d.get("nearby") else "") + \
+            (chip(f"{off}% off usual", SALE, SALE_SOFT) if off else "") + \
             (chip(f"Save {_money(usual - d['price'])}") if usual and usual > d["price"] else "") + \
             (chip(tr["label"], tone[0], tone[1]) if tr else "")
     lo, hi = d.get("price_span") or (d["price"], d["price"])
@@ -229,6 +236,11 @@ def _card(d, i):
                      + (f", so this is {_money(d['avg'] - d['price'])} less" if d['avg'] > d['price'] else "") + "</span>")
     if d.get("range_low") and d.get("range_high"):
         facts.append(f"<span style='color:{MUTED}'>Usually {_money(d['range_low'])} to {_money(d['range_high'])} for this trip</span>")
+    nb = d.get("nearby")
+    if nb:
+        drive = f"about {nb['hours']:g} hours' drive from {city(nb['home'])}" if nb.get("hours") else f"near {city(nb['home'])}"
+        facts.insert(0, f"<b>Leaves from {city(d['origin'])}</b>, {drive}"
+                     + (f". <b style='color:{SALE}'>{_money(nb['saves'])} less</b> than the best from {city(nb['home'])}" if nb.get("saves") else ""))
     if d.get("other_airline"):
         facts.append(f"<span style='color:{WARN}'>Your airlines don't fly this route on these dates, so this is the best other option.</span>")
     trend = (f"<div style='margin-top:12px;padding:10px 12px;border-radius:10px;background:{tone[1]};font-size:14px'>"
@@ -286,6 +298,8 @@ def render(name, deals, manage_url=None):
             off += f", average of {d['avg_n']} dates {_money(d['avg'])}"
         lines.append(
             f"{city(d['origin'])} to {city(d['destination'])}: {_money(d['price'])}{off}\n"
+            + (f"  Nearby airport: {_money(d['nearby']['saves'])} less than from {city(d['nearby']['home'])}\n" if d.get('nearby') and d['nearby'].get('saves') else "")
+            + 
             f"  {d.get('flight') or 'Round trip'}, {d.get('nights', '')} nights\n"
             f"  On sale: {d.get('window') or 'this date'} ({d.get('window_share', '')})\n"
             + (f"  {d['trend']['label']}: {d['trend']['detail']}\n" if d.get('trend') else "")

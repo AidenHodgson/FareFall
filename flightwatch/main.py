@@ -12,7 +12,7 @@ import os
 import time
 from datetime import date, timedelta
 
-from . import airlines, deals, github_alert, mailer, notify, outbox, trend, window
+from . import airlines, deals, github_alert, mailer, nearby, notify, outbox, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -25,7 +25,8 @@ def load_watches(db):
     return db.query(
         """SELECT w.*, u.name AS user_name, u.email AS user_email,
                   u.token AS user_token, u.basecamp AS user_basecamp,
-                  u.airlines AS user_airlines, u.airline_mode AS user_airline_mode
+                  u.airlines AS user_airlines, u.airline_mode AS user_airline_mode,
+                  u.nearby AS user_nearby, u.nearby_savings AS user_nearby_savings
            FROM watches w JOIN users u ON u.id = w.user_id
            WHERE w.active = 1 AND u.active = 1 AND u.confirmed = 1"""
     )
@@ -161,6 +162,44 @@ class DryRunDB:
         self.query(sql, params)
 
 
+def home_low(db, route_low, origin, dest, cabin):
+    """Cheapest fare from home to this destination: this run if checked, else the latest saved."""
+    if (origin, dest, cabin) in route_low:
+        return route_low[(origin, dest, cabin)]
+    rows = db.query(
+        """SELECT MIN(price) AS low FROM prices WHERE origin=? AND destination=? AND cabin=?
+           AND checked_at >= datetime('now', '-12 hours')""", [origin, dest, cabin])
+    route_low[(origin, dest, cabin)] = rows[0]["low"] if rows else None
+    return route_low[(origin, dest, cabin)]
+
+
+def sort_out(db, candidates, route_low):
+    """Group deals by person. A nearby-airport sale only counts if it beats the best fare
+    from home by the person's threshold, and each destination appears once (cheapest wins)."""
+    per_user = {}
+    for w, deal in candidates:
+        home = w.get("home_origin")
+        if home:
+            low = home_low(db, route_low, home, w["destination"], w["cabin"])
+            saves = (low - deal["price"]) if low else None
+            if low and saves < (w.get("user_nearby_savings") or 150):
+                continue
+            deal["nearby"] = {"home": home, "hours": nearby.drive_hours(home, w["origin"]), "saves": saves}
+        entry = per_user.setdefault(w["user_email"], {
+            "name": w["user_name"], "deals": [], "token": w.get("user_token"),
+            "basecamp": w.get("user_basecamp"), "sent": [], "_by_dest": {},
+        })
+        prev = entry["_by_dest"].get(w["destination"])
+        if prev and prev[1]["price"] <= deal["price"]:
+            continue
+        entry["_by_dest"][w["destination"]] = (w, deal)
+    for entry in per_user.values():
+        for w, deal in entry.pop("_by_dest").values():
+            entry["deals"].append(deal)
+            entry["sent"].append((w["id"], deal["depart"], deal["return"], deal["price"]))
+    return per_user
+
+
 def run(test=False, dry_run=False):
     db = DryRunDB(D1()) if dry_run else D1()
     if dry_run:
@@ -192,9 +231,18 @@ def run(test=False, dry_run=False):
         log.info("No active watches. Add some with: python -m flightwatch.manage")
         return
 
+    # Nearby airports: watch each route from them too. These copies keep the real watch
+    # id (so alerts dedupe together) and remember the home airport to compare against.
+    expanded = []
+    for w in watches:
+        expanded.append(w)
+        for code in nearby.parse(w.get("user_nearby")):
+            if code not in (w["origin"], w["destination"]):
+                expanded.append({**w, "origin": code, "home_origin": w["origin"]})
+
     # Group watches so each unique route is only searched once
     groups = {}
-    for w in watches:
+    for w in expanded:
         groups.setdefault(route_key(w), []).append(w)
     # Keep a run to a reasonable number of Google searches as more people and home
     # airports join: space dates out, and past MAX_ROUTES_PER_RUN check the routes in
@@ -216,7 +264,8 @@ def run(test=False, dry_run=False):
                       [f"-{deals.REALERT_DAYS} days"]):
         recent_alerts.setdefault(a["watch_id"], []).append(a["price"])
 
-    per_user = {}  # email -> {"name", "deals", "token", "basecamp", "sent"}
+    candidates = []  # (watch, deal) pairs, sorted out per person after every route is checked
+    route_low = {}   # (origin, dest, cabin) -> cheapest fare this run
     for (origin, dest, cabin, nights), ws in groups.items():
         months = max(w["months_ahead"] for w in ws)
         history, days_seen = route_history(db, origin, dest, cabin)
@@ -254,19 +303,16 @@ def run(test=False, dry_run=False):
         if not results:
             continue
 
+        route_low[(origin, dest, cabin)] = min(min(r["price"], route_low.get((origin, dest, cabin), r["price"])) for _, _, r in results)
         for w in ws:
             deal = evaluate_watch(w, results, normal)
             if deal is None:
                 continue
-            recent = recent_alerts.get(w["id"], [])
-            if not deals.should_alert(deal["price"], recent):
+            if not deals.should_alert(deal["price"], recent_alerts.get(w["id"], [])):
                 continue
-            entry = per_user.setdefault(w["user_email"], {
-                "name": w["user_name"], "deals": [],
-                "token": w.get("user_token"), "basecamp": w.get("user_basecamp"), "sent": [],
-            })
-            entry["deals"].append(deal)
-            entry["sent"].append((w["id"], deal["depart"], deal["return"], deal["price"]))
+            candidates.append((w, deal))
+
+    per_user = sort_out(db, candidates, route_low)
 
     site = os.environ.get("SITE_URL", "").strip().rstrip("/")
     failed, pending, errors = [], [], []

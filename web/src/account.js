@@ -7,7 +7,7 @@
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  MAX_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
+  MAX_ROUTES, NEARBY, NEARBY_SAVINGS, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
 } from "./data.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 
@@ -53,6 +53,8 @@ export async function accountHome(env, user, base, msg) {
       <dl>
         <dt>Routes</dt><dd>${active.length} from ${origins.map((o) => esc(CITY[o] || o)).join(", ") || "-"}${watches.length > active.length ? ` <span class="muted">(${watches.length - active.length} paused)</span>` : ""}
           <div class="tags">${Object.entries(byRegion).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<span class="tag">${regionNames[r] || r} ${n}</span>`).join("")}</div></dd>
+        <dt>Also from</dt><dd>${(user.nearby || "").split(",").filter(Boolean).map((c) => esc(CITY[c] || c)).join(", ") || "Home airport only"}
+          ${user.nearby ? `<span class="muted small"> when it's $${user.nearby_savings}+ cheaper than home</span>` : ""} <a class="small" href="${base}/settings#nearby">Change</a></dd>
         <dt>Airlines</dt><dd>${esc(airlineSummary(user))} <a class="small" href="${base}/settings#airlines">Change</a></dd>
         <dt>A sale is</dt><dd>Below the usual range, ${custom ? "your chosen % off (30% on most routes)" : "at least 30% off"}, and $150+ saved${nonstop ? `. Nonstop only on ${nonstop} route${nonstop > 1 ? "s" : ""}` : ""}</dd>
         <dt>Emails go to</dt><dd>${esc(user.email)}${user.digest ? ", plus a check-in Sunday and Wednesday" : ""} <a class="small" href="${base}/settings">Change</a></dd>
@@ -148,6 +150,8 @@ export async function accountSettings(env, user, base, msg) {
       <div class="toggle"><div><b>Check-in email ${user.digest ? "on" : "off"}</b><div class="muted small">Sunday and Wednesday at 10 AM: proof it's running and the closest fares</div></div>
         <form method="post" action="${base}/digest"><input type="hidden" name="back" value="settings"><button class="ghost small">${user.digest ? "Turn off" : "Turn on"}</button></form></div>
     </div>
+    <h2 id="nearby">Nearby airports</h2>
+    ${nearbyForm(user, base, cur)}
     <h2 id="airlines">Airlines</h2>
     ${airlineForm(user, base, wanted)}
     <h2>This device</h2>
@@ -164,11 +168,29 @@ export async function loadUser(env, user) {
   const { rows, checkedAt } = await latestRows(env);
   const wanted = (user.airlines || "").split(",").filter(Boolean);
   const active = new Set(watches.filter((w) => w.active).map((w) => `${w.origin}-${w.destination}-${w.cabin}`));
+  const near = new Set((user.nearby || "").split(",").filter(Boolean));
+  const activeDests = new Set(watches.filter((w) => w.active).map((w) => `${w.destination}-${w.cabin}`));
   const fares = bestPerRoute(rows, {
     airlines: wanted, mode: user.airline_mode || "prefer",
-    keep: (r) => active.has(`${r.origin}-${r.destination}-${r.cabin}`),
+    keep: (r) => active.has(`${r.origin}-${r.destination}-${r.cabin}`) ||
+      (near.has(r.origin) && activeDests.has(`${r.destination}-${r.cabin}`)),
   });
   return { watches, fares, checkedAt, wanted };
+}
+
+function nearbyForm(user, base, home) {
+  const options = NEARBY[home] || [];
+  if (!options.length) return `<div class="card muted">No nearby airports listed for ${esc(CITY[home] || home)} yet.</div>`;
+  const chosen = new Set((user.nearby || "").split(",").filter(Boolean));
+  return `<form method="post" action="${base}/nearby" class="card stack">
+    <input type="hidden" name="back" value="settings">
+    <p class="muted small" style="margin:0">Also watch your routes from airports you'd drive to. You only hear about a nearby sale when it's a real sale and cheaper than the best fare from ${esc(CITY[home] || home)} by at least the amount below.</p>
+    <div class="chips">${options.map(([c, h]) => `<label class="chip"><input type="checkbox" name="airport" value="${c}"${chosen.has(c) ? " checked" : ""}> ${esc(CITY[c] || c)} <span class="muted small">${h}h</span></label>`).join("")}</div>
+    <label style="max-width:260px">Worth the drive if it saves
+      <select name="savings">${NEARBY_SAVINGS.map((v) => `<option value="${v}"${v === (user.nearby_savings || 150) ? " selected" : ""}>$${v} or more</option>`).join("")}</select></label>
+    <p class="muted small" style="margin:0">Each nearby airport adds your routes to the checks, so with several picked, each route may be checked a little less often.</p>
+    <button>Save nearby airports</button>
+  </form>`;
 }
 
 function airlineForm(user, base, wanted) {
@@ -305,8 +327,20 @@ export async function userAction(env, user, action, form) {
         taken.add(w.destination);
       }
     }
+    stmts.push(env.DB.prepare("UPDATE users SET nearby = NULL WHERE id = ?").bind(user.id));
     if (stmts.length) await env.DB.batch(stmts);
     return `Home airport is now ${CITY[to] || to}. New fares show up after the next check.`;
+  }
+  if (action === "nearby") {
+    const { results: ws } = await env.DB.prepare("SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC").bind(user.id).all();
+    const home = ws[0]?.origin || DEFAULT_ORIGIN;
+    const allowed = new Set((NEARBY[home] || []).map(([c]) => c));
+    const picked = form.getAll("airport").map(String).filter((c) => allowed.has(c));
+    const sv = parseInt(form.get("savings"), 10);
+    const savings = NEARBY_SAVINGS.includes(sv) ? sv : 150;
+    await env.DB.prepare("UPDATE users SET nearby = ?, nearby_savings = ? WHERE id = ?")
+      .bind(picked.length ? picked.join(",") : null, savings, user.id).run();
+    return picked.length ? `Also watching from ${picked.map((c) => CITY[c] || c).join(", ")}. Fares show up after the next check.` : "Home airport only";
   }
   if (action === "airlines") {
     const picked = form.getAll("airline").map(String).filter((c) => AIRLINE_CODES.has(c));

@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   digest INTEGER NOT NULL DEFAULT 0, -- 1 = check-in email Sunday and Wednesday mornings
   confirmed INTEGER NOT NULL DEFAULT 1, -- 0 until a self sign-up opens their link
   source TEXT NOT NULL DEFAULT 'admin', -- 'admin' or 'signup'
+  nearby TEXT,                      -- nearby airports to also fly from, e.g. 'BNA,CLT'
+  nearby_savings INTEGER NOT NULL DEFAULT 150, -- a nearby sale must beat home by this much
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_token ON users(token);

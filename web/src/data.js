@@ -6,7 +6,15 @@ export const CABIN_NAMES = { ECONOMY: "Economy", PREMIUM_ECONOMY: "Premium econo
 // [code, city, region]
 export const AIRPORTS = [
   ["ATL", "Atlanta", "us"], ["BOS", "Boston", "us"], ["CLT", "Charlotte", "us"], ["ORD", "Chicago", "us"], ["DFW", "Dallas", "us"],
-  ["DEN", "Denver", "us"], ["RDU", "Raleigh-Durham", "us"], ["SAV", "Savannah", "us"], ["CHS", "Charleston", "us"], ["AUS", "Austin", "us"], ["DTW", "Detroit", "us"], ["IAH", "Houston", "us"], ["LAS", "Las Vegas", "us"], ["LAX", "Los Angeles", "us"],
+  ["DEN", "Denver", "us"], ["RDU", "Raleigh-Durham", "us"], ["CHA", "Chattanooga", "us"], ["BHM", "Birmingham", "us"],
+  ["JAX", "Jacksonville", "us"], ["MYR", "Myrtle Beach", "us"], ["GSP", "Greenville-Spartanburg", "us"], ["ORF", "Norfolk", "us"],
+  ["MEM", "Memphis", "us"], ["SDF", "Louisville", "us"], ["FLL", "Fort Lauderdale", "us"], ["SRQ", "Sarasota", "us"],
+  ["RSW", "Fort Myers", "us"], ["PBI", "West Palm Beach", "us"], ["BWI", "Baltimore", "us"], ["RIC", "Richmond", "us"],
+  ["LGA", "New York LaGuardia", "us"], ["PVD", "Providence", "us"], ["MHT", "Manchester", "us"], ["MDW", "Chicago Midway", "us"],
+  ["MKE", "Milwaukee", "us"], ["CLE", "Cleveland", "us"], ["CMH", "Columbus", "us"], ["DAL", "Dallas Love Field", "us"],
+  ["HOU", "Houston Hobby", "us"], ["SAT", "San Antonio", "us"], ["COS", "Colorado Springs", "us"], ["TUS", "Tucson", "us"],
+  ["SNA", "Orange County", "us"], ["BUR", "Burbank", "us"], ["LGB", "Long Beach", "us"], ["ONT", "Ontario", "us"],
+  ["OAK", "Oakland", "us"], ["SJC", "San Jose", "us"], ["SMF", "Sacramento", "us"], ["PDX", "Portland", "us"], ["SAV", "Savannah", "us"], ["CHS", "Charleston", "us"], ["AUS", "Austin", "us"], ["DTW", "Detroit", "us"], ["IAH", "Houston", "us"], ["LAS", "Las Vegas", "us"], ["LAX", "Los Angeles", "us"],
   ["MIA", "Miami", "us"], ["MSP", "Minneapolis", "us"], ["BNA", "Nashville", "us"], ["MSY", "New Orleans", "us"], ["JFK", "New York JFK", "us"],
   ["EWR", "Newark", "us"], ["MCO", "Orlando", "us"], ["PHL", "Philadelphia", "us"], ["PHX", "Phoenix", "us"], ["SAN", "San Diego", "us"],
   ["SFO", "San Francisco", "us"], ["SEA", "Seattle", "us"], ["TPA", "Tampa", "us"], ["DCA", "Washington Reagan", "us"], ["IAD", "Washington Dulles", "us"],
@@ -79,6 +87,37 @@ export const PACKS = {
   world: { name: "Farther away", blurb: "Dubai, Cape Town, Sydney, Auckland and South America", nights: [7, 14],
            dests: ["DXB", "CPT", "SYD", "AKL", "LIM", "GRU", "EZE", "BOG", "MEX", "TLV"] },
 };
+
+// Airports within driving distance of each home airport, [code, drive hours].
+// Keep in sync with flightwatch/nearby.py.
+export const NEARBY = {
+    ATL: [["CHA", 2], ["BHM", 2.5], ["BNA", 4], ["CLT", 4], ["SAV", 4], ["JAX", 5]],
+    SAV: [["CHS", 2], ["JAX", 2], ["ATL", 4]],
+    CHS: [["MYR", 1.5], ["SAV", 2], ["CLT", 3.5]],
+    CLT: [["GSP", 1.5], ["RDU", 2.5], ["CHS", 3.5], ["ATL", 4]],
+    RDU: [["CLT", 2.5], ["ORF", 3], ["IAD", 4]],
+    BNA: [["CHA", 2], ["MEM", 3], ["BHM", 3], ["SDF", 3], ["ATL", 4]],
+    MCO: [["TPA", 1.5], ["JAX", 2.5], ["FLL", 3], ["MIA", 3.5]],
+    TPA: [["SRQ", 1], ["MCO", 1.5], ["RSW", 2], ["MIA", 4]],
+    MIA: [["FLL", 0.5], ["PBI", 1.5], ["MCO", 3.5]],
+    IAD: [["DCA", 0.5], ["BWI", 1], ["RIC", 2], ["PHL", 3]],
+    PHL: [["EWR", 1.5], ["BWI", 1.5], ["JFK", 2]],
+    JFK: [["LGA", 0.5], ["EWR", 1], ["PHL", 2], ["BOS", 4]],
+    BOS: [["PVD", 1], ["MHT", 1], ["JFK", 4]],
+    ORD: [["MDW", 0.5], ["MKE", 1.5], ["DTW", 4.5]],
+    DTW: [["CLE", 3], ["CMH", 3], ["ORD", 4.5]],
+    MSP: [["MKE", 5]],
+    DFW: [["DAL", 0.5], ["AUS", 3], ["IAH", 4]],
+    IAH: [["HOU", 0.5], ["AUS", 2.5], ["DFW", 4], ["MSY", 5]],
+    AUS: [["SAT", 1.5], ["IAH", 2.5], ["DFW", 3]],
+    DEN: [["COS", 1.5]],
+    PHX: [["TUS", 2], ["LAS", 4.5]],
+    LAS: [["LAX", 4], ["PHX", 4.5]],
+    LAX: [["BUR", 0.5], ["LGB", 0.5], ["SNA", 1], ["ONT", 1], ["SAN", 2]],
+    SFO: [["OAK", 0.5], ["SJC", 1], ["SMF", 2]],
+    SEA: [["PDX", 3], ["YVR", 3]],
+}
+export const NEARBY_SAVINGS = [100, 150, 200, 300];
 
 // Self sign-up limits
 // Home airports people can sign up from. Each one in use adds its own set of routes to

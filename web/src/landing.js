@@ -172,6 +172,7 @@ export async function aboutPage(env, me) {
     <ul class="list">
       <li>An email when one of your routes goes on sale, with when the sale runs and a link for every sale date.</li>
       <li>Pick your routes, airlines (partners count too), nonstop only, trip lengths and how big a drop counts.</li>
+      <li>Nearby airports: also watch from airports you'd drive to (like Nashville or Charlotte from Atlanta), and only hear about them when the savings are worth the drive.</li>
       <li>An optional check-in Sunday and Wednesday mornings with the fares that came closest.</li>
       <li>No password. Your private link is your login, and you can have it emailed again anytime.</li>
     </ul>
