@@ -147,7 +147,7 @@ Limits: 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field t
 
 ## Sign-in
 
-Email codes: type your email, get a 6-digit code (it comes through the Send emails workflow, so it takes about a minute). Private links still work too.
+Email codes: type your email, get a 6-digit code within seconds. The Worker sends codes and sign-in links straight to Gmail (`web/src/mail.js`, secrets `SMTP_USER` and `SMTP_PASSWORD`), with the Send emails workflow as the backup. Private links still work too.
 
 ## Waiting on keys
 

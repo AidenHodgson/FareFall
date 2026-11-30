@@ -22,6 +22,7 @@ import {
   accountFares, accountHome, accountRoutes, accountSettings, accountTrips, packInserts, starterInserts, userAction,
 } from "./account.js";
 import { api } from "./api.js";
+import { linkEmail, sendMail } from "./mail.js";
 import { anywherePage, archivePage, guidesIndex, studentGuide, trendsPage } from "./archive.js";
 import { codePage, handleCodeStart, handleCodeVerify, signinPage } from "./auth.js";
 import { breakPage, breaksIndex, calendarPage, weekendsPage } from "./calendar.js";
@@ -316,6 +317,12 @@ async function lostLink(request, env, ctx) {
 }
 
 async function queueEmail(env, ctx, kind, userId) {
+  if (kind === "link") {  // sign-in links go straight to Gmail; the outbox is the backup
+    const u = await env.DB.prepare("SELECT name, email, token FROM users WHERE id = ?").bind(userId).first();
+    const site = new URL(env.SITE_URL || "https://seatdip.aidentjhodgson.workers.dev").origin;
+    const m = linkEmail(u.name, `${site}/u/${u.token}`);
+    if (u && await sendMail(env, u.email, m.subject, m.html, m.text)) return;
+  }
   await env.DB.prepare("INSERT INTO outbox (kind, user_id) VALUES (?, ?)").bind(kind, userId).run();
   // Send now through GitHub Actions; the next price check sends it anyway if this fails
   ctx.waitUntil(dispatch(env, "send-emails.yml").then((r) => r.ok || console.log("dispatch failed", r.error)));

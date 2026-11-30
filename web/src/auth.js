@@ -4,6 +4,7 @@
 //   POST /signin/verify   { email, code }   signs this device in and opens their page
 // The app uses the same two steps through /api/v1/auth/*.
 import { dispatch } from "./github.js";
+import { codeEmail, sendMail } from "./mail.js";
 import { esc, page, redirect } from "./ui.js";
 
 const CODE_MINUTES = 15;
@@ -25,7 +26,7 @@ const clean = (e) => String(e || "").trim().toLowerCase().slice(0, 120);
 
 // Returns true when a code went out (or was rate limited quietly). Never says whether the email exists.
 export async function sendCode(env, ctx, email) {
-  const u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(clean(email)).first();
+  const u = await env.DB.prepare("SELECT id, name, email FROM users WHERE email = ?").bind(clean(email)).first();
   if (!u) return;
   const recent = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM login_codes WHERE user_id = ? AND created_at >= datetime('now', '-${CODE_MINUTES} minutes')`).bind(u.id).first();
@@ -33,9 +34,12 @@ export async function sendCode(env, ctx, email) {
   const code = sixDigits();
   await env.DB.batch([
     env.DB.prepare("INSERT INTO login_codes (user_id, code_hash) VALUES (?, ?)").bind(u.id, await hash(env, u.id, code)),
-    env.DB.prepare("INSERT INTO outbox (kind, user_id) VALUES (?, ?)").bind(`code:${code}`, u.id),
     env.DB.prepare("DELETE FROM login_codes WHERE created_at < datetime('now', '-1 day')"),
   ]);
+  // Straight to Gmail (a few seconds); the GitHub email job is the backup (about a minute)
+  const m = codeEmail(u.name, code);
+  if (await sendMail(env, u.email, m.subject, m.html, m.text)) return;
+  await env.DB.prepare("INSERT INTO outbox (kind, user_id) VALUES (?, ?)").bind(`code:${code}`, u.id).run();
   ctx.waitUntil(dispatch(env, "send-emails.yml").then((r) => r.ok || console.log("dispatch failed", r.error)));
 }
 
@@ -93,7 +97,7 @@ export function codePage(url) {
     <div class="signin-wrap">
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
       <h1>Check your email</h1>
-      <p class="lede">If ${esc(email || "that email")} has an account, a 6-digit code is on its way. It usually takes about a minute, and works for 15 minutes.</p>
+      <p class="lede">If ${esc(email || "that email")} has an account, a 6-digit code is on its way. It usually arrives within a few seconds and works for 15 minutes.</p>
       <form method="post" action="/signin/verify" class="card stack">
         <input type="hidden" name="email" value="${esc(email)}">
         <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456" class="codebox" autofocus></label>

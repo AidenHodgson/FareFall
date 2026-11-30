@@ -30,7 +30,7 @@ export default function You() {
           autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} />
         {sent ? <TextInput style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card, marginTop: 10, fontSize: 24, letterSpacing: 6, textAlign: "center" }]}
           placeholder="123456" placeholderTextColor={c.muted} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={6} value={code} onChangeText={setCode} /> : null}
-        {!sent ? <Button title="Email me a code" onPress={async () => { await api.sendCode(email.trim()).catch(() => null); setSent(true); setNote("If that email has an account, the code arrives in about a minute."); }} />
+        {!sent ? <Button title="Email me a code" onPress={async () => { await api.sendCode(email.trim()).catch(() => null); setSent(true); setNote("If that email has an account, the code arrives in a few seconds."); }} />
           : <Button title="Sign in" onPress={async () => {
               try { const r = await api.verify(email.trim(), code); await setToken(r.token); setNote(""); await load(); }
               catch (e) { setNote((e as Error).message); }
