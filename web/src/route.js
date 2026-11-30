@@ -28,6 +28,7 @@ export async function routePage(env, url, origin, dest, nav = "") {
   const fares = rows.map((r) => fareFor(r, airline ? [airline] : [])).filter(Boolean);
   const best = [...fares].sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price)[0];
   const cheapest = [...fares].sort((a, b) => a.price - b.price)[0];
+  const avg = fares.length ? Math.round(fares.reduce((t, f) => t + f.price, 0) / fares.length) : null;
   const series = trendRow ? JSON.parse(trendRow.series || "[]") : [];
   const v = verdict(series, trendRow && cheapest ? fares.find((f) => f.depart === trendRow.depart_date)?.price ?? cheapest.price : cheapest?.price);
   const from = CITY[origin] || origin, to = CITY[dest] || dest;
@@ -52,6 +53,7 @@ export async function routePage(env, url, origin, dest, nav = "") {
         <div style="text-align:right">${best.sale ? `<span class="badge sale">Sale &middot; ${best.pct}% off</span>` : best.pct > 0 ? `<span class="badge${best.good ? " good" : ""}">${best.pct}% under usual</span>` : `<span class="badge">About usual</span>`}</div>
       </div>
       <div class="meta" style="margin-top:8px">${niceDate(best.depart)} to ${niceDate(best.ret)} &middot; ${who(best)}</div>
+      ${avg && fares.length > 1 ? `<div class="avgline big"><span>Average of all ${fares.length} dates checked</span><b>${money(avg)}</b>${avg > best.price ? `<span class="save">${money(avg - best.price)} less</span>` : ""}</div>` : ""}
       <a class="btn" style="margin-top:12px" href="${flightsUrl(origin, dest, best.depart, best.ret)}" target="_blank" rel="noopener">Open on Google Flights</a>
     </div>` : `<div class="card empty muted">No ${esc(airlineName(airline))} fares on this route in the latest check.</div>`}
 
@@ -66,11 +68,12 @@ export async function routePage(env, url, origin, dest, nav = "") {
     <div class="card">${chart(daily.map((d) => [d.day, d.low]), best)}</div>` : ""}
 
     <h2>Every date checked</h2>
+    <p class="muted small" style="margin-top:-4px">Compared to the average of all ${fares.length} dates${avg ? ` (${money(avg)})` : ""}. Tap a date to open it on Google Flights.</p>
     <div class="card dates">
       ${fares.map((f) => `<a class="daterow" href="${flightsUrl(origin, dest, f.depart, f.ret)}" target="_blank" rel="noopener">
         <div><b>${niceDate(f.depart)}</b> <span class="muted">to ${niceDate(f.ret)}</span><div class="muted small">${who(f)}</div></div>
         <div style="text-align:right"><b class="${f.sale ? "salecolor" : ""}">${money(f.price)}</b>
-          <div class="small ${f.sale ? "salecolor" : "muted"}">${f.pct == null ? "" : f.pct > 0 ? `${f.pct}% under` : f.pct === 0 ? "usual" : `${-f.pct}% over`}</div></div>
+          <div class="small ${f.sale ? "salecolor" : "muted"}">${avg ? (f.price < avg ? `${money(avg - f.price)} under avg` : f.price > avg ? `${money(f.price - avg)} over avg` : "average") : ""}</div></div>
       </a>`).join("")}
     </div>
     <div class="card" style="margin-top:22px;text-align:center">

@@ -115,6 +115,8 @@ def evaluate_watch(w, results, normal):
                           "range": (r.get("range_low"), r.get("range_high"))})
     if not sales:
         return None
+    day_bests = [opts[0]["price"] for _, _, _, opts in dated if opts]
+    avg = round(sum(day_bests) / len(day_bests)) if day_bests else None
     top = min(sales, key=lambda x: x["price"])
     top_r = next((r for d, _, r in results if d == top["dep"]), {})
     verdict = trend.verdict(trend.series_from_history(top_r.get("history")), top["price"])
@@ -129,6 +131,7 @@ def evaluate_watch(w, results, normal):
         "flight": airlines.describe(top["option"]),
         "other_airline": fell_back,
         "trend": verdict,
+        "avg": avg, "avg_n": len(day_bests),
         "window": window.describe([x["dep"] for x in sales]),
         "window_share": window.share(len(sales), checked),
         "sale_dates": len(sales),

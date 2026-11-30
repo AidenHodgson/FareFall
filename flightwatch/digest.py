@@ -90,27 +90,27 @@ def render(user, runs, sales, closest, since_label, manage_url):
     near_html = "".join(
         f"<tr><td style='padding:8px 0;border-top:1px solid #eee'><b>{city(c['destination'])}</b></td>"
         f"<td align='right' style='padding:8px 0;border-top:1px solid #eee'>${c['price']:,} "
-        f"<span style='color:#6b7078'>vs ${c['typical']:,}</span></td>"
-        f"<td align='right' style='padding:8px 0 8px 10px;border-top:1px solid #eee;color:{'#0b6e4f' if c['pct'] > 0 else '#6b7078'};font-weight:700'>"
+        f"<span style='color:#6b6b70'>vs ${c['typical']:,}</span></td>"
+        f"<td align='right' style='padding:8px 0 8px 10px;border-top:1px solid #eee;color:{'#2e7d5b' if c['pct'] > 0 else '#6b6b70'};font-weight:700'>"
         f"{str(c['pct']) + '% off' if c['pct'] > 0 else 'usual'}</td></tr>" for c in near)
-    dot = "#0b6e4f" if n_runs else "#b42318"
-    html = f"""<!doctype html><html><body style="margin:0;background:#f6f5f2">
+    dot = "#2e7d5b" if n_runs else "#b42318"
+    html = f"""<!doctype html><html><body style="margin:0;background:#f6f6f4">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#16181d">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1c1c1e">
 <tr><td style="padding:0 4px 16px"><div style="font-size:15px;font-weight:700">&#9992;&#65039; Flightwatch check-in</div></td></tr>
-<tr><td style="background:#fff;border:1px solid #e6e3dc;border-radius:14px;padding:18px 20px">
+<tr><td style="background:#fff;border:1px solid #e4e4e0;border-radius:14px;padding:18px 20px">
   <div style="font-size:20px;font-weight:700"><span style="color:{dot}">&#9679;</span> {headline}</div>
-  <div style="font-size:15px;color:#6b7078;margin-top:6px;line-height:1.5">{status}</div>
+  <div style="font-size:15px;color:#6b6b70;margin-top:6px;line-height:1.5">{status}</div>
 </td></tr>
 <tr><td style="height:14px"></td></tr>
-<tr><td style="background:#fff;border:1px solid #e6e3dc;border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.5">
+<tr><td style="background:#fff;border:1px solid #e4e4e0;border-radius:14px;padding:18px 20px;font-size:15px;line-height:1.5">
   <div style="font-weight:700;margin-bottom:6px">Sales sent</div>
-  {f"<ul style='margin:0;padding-left:18px'>{li(sale_lines)}</ul>" if sale_lines else "<div style='color:#6b7078'>None were big enough to email.</div>"}
-  {f"<div style='font-weight:700;margin:16px 0 2px'>Closest to a sale <span style='font-weight:400;color:#6b7078'>(any airline)</span></div><table width='100%' cellpadding='0' cellspacing='0' style='font-size:15px'>{near_html}</table>" if near else ""}
+  {f"<ul style='margin:0;padding-left:18px'>{li(sale_lines)}</ul>" if sale_lines else "<div style='color:#6b6b70'>None were big enough to email.</div>"}
+  {f"<div style='font-weight:700;margin:16px 0 2px'>Closest to a sale <span style='font-weight:400;color:#6b6b70'>(any airline)</span></div><table width='100%' cellpadding='0' cellspacing='0' style='font-size:15px'>{near_html}</table>" if near else ""}
 </td></tr>
-<tr><td style="padding:14px 4px 0;font-size:13px;color:#6b7078;line-height:1.5">
+<tr><td style="padding:14px 4px 0;font-size:13px;color:#6b6b70;line-height:1.5">
   A sale email goes out when a fare is below its usual range and at least 30% under typical. You get this check-in Sunday and Wednesday mornings.
-  {f'<br><a href="{manage_url}" style="color:#6b7078">Manage your routes</a>' if manage_url else ''}
+  {f'<br><a href="{manage_url}" style="color:#6b6b70">Manage your routes</a>' if manage_url else ''}
 </td></tr></table></td></tr></table></body></html>"""
     return subject, html, text
 

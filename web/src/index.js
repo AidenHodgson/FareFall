@@ -140,8 +140,8 @@ async function faresPage(env, url) {
 
   const body = `
     <h1>Best fares right now</h1>
-    <p class="lede">The best round trip on every route Flightwatch watches, compared to Google's typical price for the same trip. Tap a fare to open it on Google Flights.</p>
-    <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${counts.all} routes</span><span>${sales ? `<b style="color:var(--accent)">${sales} on sale</b>` : "No big sales right now"}</span></div>
+    <p class="lede">The best round trip on every route Flightwatch watches, compared to Google's typical price for the same trip. Tap a fare for its price history and every date.</p>
+    <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${counts.all} routes</span><span>${sales ? `<b style="color:var(--sale)">${sales} on sale</b>` : "No big sales right now"}</span></div>
     <div class="pills">${pills}</div>
     ${filterForm(url, { region, airline, sort })}
     ${fares.length ? `<div class="fares">${fares.map((f) => fareCard(f, airline)).join("")}</div>`

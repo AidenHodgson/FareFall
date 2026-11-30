@@ -46,6 +46,7 @@ export function bestPerRoute(rows, { airlines = [], mode = "prefer", keep = null
     best.fellBack = fellBack;
     best.saleDates = cands.filter((c) => c.sale).length;
     best.checked = cands.length;
+    best.avg = Math.round(cands.reduce((t, c) => t + c.price, 0) / cands.length);
     out.push(best);
   }
   return out;
@@ -100,6 +101,7 @@ export function fareCard(f, airlineFilter = "") {
     <div class="meta">${niceDate(f.depart)} to ${niceDate(f.ret)} &middot; ${nights} nights<br>
       ${[who, how].filter(Boolean).join(", ") || "Round trip"}${f.fellBack ? " (your airlines don't fly this one)" : ""}
       ${f.rangeLow && f.rangeHigh ? `<br>Usually ${money(f.rangeLow)} to ${money(f.rangeHigh)}` : ""}</div>
+    ${f.avg && f.checked > 1 ? `<div class="avgline"><span>Average of ${f.checked} dates checked</span><b>${money(f.avg)}</b>${f.avg > f.price ? `<span class="save">${money(f.avg - f.price)} less</span>` : ""}</div>` : ""}
     <div class="go">Price history and all dates &rsaquo;</div>
   </a>`;
 }
