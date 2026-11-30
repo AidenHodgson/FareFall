@@ -233,7 +233,7 @@ def run(test=False, dry_run=False):
                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
 
     checker = PriceChecker()
-    every = int(os.environ.get("SAMPLE_EVERY_DAYS", "10"))
+    every = int(os.environ.get("SAMPLE_EVERY_DAYS") or 10)
     watches = load_watches(db)
     if not watches:
         log.info("No active watches. Add some with: python -m flightwatch.manage")

@@ -43,7 +43,7 @@ jobs:
           FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'Flightwatch <flightwatchalerts@gmail.com>' }}
           SITE_URL: ${{ vars.SITE_URL || 'https://flightwatch.aidentjhodgson.workers.dev' }}
           BASECAMP_URL: ${{ secrets.BASECAMP_URL || 'https://basecamp.aidentjhodgson.workers.dev' }}
-          SAMPLE_EVERY_DAYS: ${{ vars.SAMPLE_EVERY_DAYS || '10' }}
+          SAMPLE_EVERY_DAYS: ${{ vars.SAMPLE_EVERY_DAYS }}  # empty = automatic (10, or 14 with many routes)
           GITHUB_TOKEN: ${{ github.token }}
           # A run you start by hand always checks; scheduled and Cloudflare runs skip if one just ran
           FORCE_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.source != 'cloudflare' && '1' || '' }}
