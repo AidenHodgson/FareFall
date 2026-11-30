@@ -13,7 +13,7 @@ export async function latestRows(env) {
   const { results } = await env.DB.prepare(
     `SELECT origin, destination, cabin, depart_date, return_date, price, typical, range_low, range_high,
             airline, stops, airline_prices
-     FROM prices WHERE checked_at >= datetime(?, '-3 hours')`
+     FROM prices WHERE checked_at >= datetime(?, '-75 minutes')`
   ).bind(last.t).all();
   return { rows: results, checkedAt: last.t };
 }
