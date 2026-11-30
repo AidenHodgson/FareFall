@@ -33,8 +33,13 @@ const MENU = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
 
 // me: the signed-in person on this device (from the cookie), or null.
 // active: which nav item to highlight: deals | fares | how | you | signin | signup
+let CHAT_ON = false;
+export function setChatOn(v) { CHAT_ON = !!v; }
+
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "" } = {}) {
-  const items = [["deals", "/deals", "Deals"], ["fares", "/fares", "All fares"], ["how", "/how", "How it works"]];
+  const items = [["deals", "/deals", "Deals"], ["fares", "/fares", "All fares"], ["calendar", "/calendar", "Calendar"], ["anywhere", "/anywhere", "Anywhere"]];
+  const more = [["weekends", "/weekends", "Weekend trips"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
+    ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask FareFall"]] : []), ["how", "/how", "How it works"]];
   const link = ([k, h, n]) => `<a href="${h}"${active === k ? ' class="on" aria-current="page"' : ""}>${n}</a>`;
   const account = me
     ? `<a class="btn small" href="/u/${me.token}">Your page</a>`
@@ -46,7 +51,8 @@ export function page(title, body, { status = 200, wide = false, me = null, activ
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/favicon.svg">
 <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121213" media="(prefers-color-scheme: dark)">
-${description ? `<meta name="description" content="${esc(description)}">` : ""}
+${description ? `<meta name="description" content="${esc(description)}"><meta property="og:description" content="${esc(description)}">` : ""}
+<meta property="og:title" content="${esc(title)}"><meta property="og:site_name" content="FareFall">
 <title>${esc(title)}</title><style>${CSS}</style>
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.dataset.theme)}catch(e){}}</script></head>
@@ -57,13 +63,13 @@ function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.datas
   <div class="acct">${account}
     <button class="icon theme" onclick="flipTheme()" aria-label="Switch light or dark mode" title="Light or dark">${MOON}</button>
     <details class="menu"><summary class="icon" aria-label="Menu">${MENU}</summary>
-      <div class="menu-panel">${items.map(link).join("")}<hr>${menuAccount}<hr><button class="menu-theme" onclick="flipTheme()">Light or dark mode</button></div>
+      <div class="menu-panel">${items.map(link).join("")}<hr>${more.map(link).join("")}<hr>${menuAccount}<hr><button class="menu-theme" onclick="flipTheme()">Light or dark mode</button></div>
     </details>
   </div>
 </header>
 ${body}
 <footer class="muted small">
-  <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/#signup">Sign up free</a>`}</div>
+  <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/calendar">Calendar</a><a href="/anywhere">Anywhere</a><a href="/weekends">Weekends</a><a href="/archive">Archive</a><a href="/guides">Guides</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/#signup">Sign up free</a>`}</div>
   Prices from Google Flights. Fares change fast, so check before you book. Free and
   open source on <a href="https://github.com/AidenHodgson/FareFall">GitHub</a>. <a href="/privacy">Privacy</a></footer>
 </main>
@@ -92,11 +98,11 @@ a{color:var(--link);text-underline-offset:2px}
 .signin{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;padding:7px 10px;white-space:nowrap}
 .icon{background:transparent;border:1px solid var(--line);color:var(--ink);width:36px;height:36px;padding:0;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none}
 .icon::-webkit-details-marker{display:none}
-.menu{position:relative;display:none}.menu[open] summary{background:var(--soft)}
+.menu{position:relative;display:block}.menu[open] summary{background:var(--soft)}
 .menu-panel{position:absolute;right:0;top:44px;z-index:20;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.12);display:flex;flex-direction:column}
 .menu-panel a,.menu-theme{display:block;padding:11px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:left;background:none;border:0;font:inherit;font-weight:600;cursor:pointer}
 .menu-panel a:hover,.menu-theme:hover,.menu-panel a.on{background:var(--soft)}.menu-panel hr{border:0;border-top:1px solid var(--line);margin:4px 0}
-@media (max-width:760px){.links,.theme{display:none}.menu{display:block}}
+@media (max-width:760px){.links,.theme{display:none}}
 @media (max-width:420px){.signin{display:none}.logo{font-size:16px}}
 h1{font-size:28px;line-height:1.15;margin:4px 0 6px;letter-spacing:-.02em}h2{font-size:18px;margin:30px 0 10px;letter-spacing:-.01em}
 .lede{color:var(--muted);margin:0 0 16px}
@@ -141,7 +147,7 @@ footer{margin-top:48px;line-height:1.6;border-top:1px solid var(--line);padding-
 .pills::-webkit-scrollbar{display:none}
 .pill{white-space:nowrap;font-size:14px;font-weight:600;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
 .pill.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.filters{display:flex;gap:8px;margin:10px 0 4px;align-items:center}.filters select{width:auto;flex:1;padding:8px 10px;font-size:14px}
+.filters{display:flex;gap:8px;margin:10px 0 4px;align-items:center}.filters select{width:auto;flex:1;min-width:0;padding:8px 10px;font-size:14px}
 .stat{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:2px 0 12px}
 /* fare cards */
 .fares{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:12px}
@@ -203,4 +209,29 @@ footer{margin-top:48px;line-height:1.6;border-top:1px solid var(--line);padding-
 .daterow:first-child{border-top:0}
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .toggle:first-child{border-top:0;padding-top:0}.toggle:last-child{padding-bottom:0}
+
+/* calendar */
+.cal{margin:6px 0}.calhead,.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calhead span{font-size:12px;color:var(--muted);text-align:center;font-weight:600}
+.cd{min-height:58px;border-radius:10px;background:var(--card);border:1px solid var(--line);padding:4px 5px;display:flex;flex-direction:column;gap:1px;text-decoration:none;color:var(--ink);overflow:hidden}
+.cd.empty{background:transparent;border:0}.cd.past{opacity:.4}.cd .dn{font-size:12px;font-weight:700}
+.cd .cp{font-size:12px;font-weight:700}.cd .ch,.cd .cb,.cd .cw{font-size:10px;line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .cb{color:var(--ink);font-weight:700}.cd.t1{background:var(--sale-soft)}.cd.t1 .cp{color:var(--sale)}.cd.t3 .cp{color:var(--muted)}
+.cd.brk{box-shadow:inset 0 -4px 0 var(--warn)}.cd.onsale{border-color:var(--sale)}.cd.sel{outline:2px solid var(--ink);outline-offset:1px}
+a.cd:hover{border-color:var(--muted)}
+.calmonths{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.calmonth b{display:block;margin-bottom:4px}
+.calmonths .cd{min-height:44px}.calnav{margin:12px 0 6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 14px}.legend span{display:flex;align-items:center;gap:6px}
+.lg{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--line)}.lg.t1{background:var(--sale-soft)}
+.lg.brk{box-shadow:inset 0 -4px 0 var(--warn)}.lg.sale{border-color:var(--sale);border-width:2px}
+/* bars and weather */
+.bars{display:flex;gap:6px;align-items:flex-end;height:170px}.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.bar i{display:block;width:100%;background:var(--soft);border-radius:6px 6px 2px 2px}.bar.low i{background:var(--sale)}.bv{font-size:11px;color:var(--muted)}.bl{font-size:12px;color:var(--muted)}
+.wx{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.wx div{display:flex;flex-direction:column;align-items:center}.wx b{font-size:18px}
+@media (max-width:520px){.wx{grid-template-columns:repeat(4,1fr)}.cd{min-height:50px;padding:3px}.cd .cp{font-size:11px}}
+/* chat */
+.chatlog{display:flex;flex-direction:column;gap:8px;margin:10px 0}.msg{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;font-size:15px}
+.msg.me{align-self:flex-end;background:var(--btn);color:var(--btn-ink)}.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line)}.msg.wait{opacity:.6}
+.chatbox{display:flex;gap:8px;position:sticky;bottom:8px}.chatbox input{flex:1}
+.codebox{font-size:28px;letter-spacing:.3em;text-align:center}
 `;

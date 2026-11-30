@@ -1,9 +1,13 @@
 // Route page: 60-day price chart, book-or-wait, and every date checked.
 import { fareFor, flightsUrl } from "./board.js";
 import { AIRLINES, AIRLINE_CODES, CITY, airlineName } from "./data.js";
+import { routeCalendar } from "./calendar.js";
+import { basicEconomyNote, bookOrWait, trueCost } from "./cost.js";
+import { SHARE_SCRIPT, shareButton } from "./share.js";
+import { nightlyStay } from "./stays.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 
-export async function routePage(env, url, origin, dest, me = null) {
+export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   const cabin = "ECONOMY";
   const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
   const last = await env.DB.prepare(
@@ -32,6 +36,12 @@ export async function routePage(env, url, origin, dest, me = null) {
   const series = trendRow ? JSON.parse(trendRow.series || "[]") : [];
   const v = verdict(series, trendRow && cheapest ? fares.find((f) => f.depart === trendRow.depart_date)?.price ?? cheapest.price : cheapest?.price);
   const from = CITY[origin] || origin, to = CITY[dest] || dest;
+  const call = best ? bookOrWait({ depart: best.depart, destination: dest, origin, sale: best.sale, trend: v }) : null;
+  const cost = best ? trueCost(best) : null;
+  const beNote = best ? basicEconomyNote(best) : "";
+  const cal = await routeCalendar(env, origin, dest, cabin);
+  const stay = best ? await nightlyStay(env, ctx, dest, best.depart, best.ret) : null;
+  const nights = best ? Math.round((new Date(best.ret) - new Date(best.depart)) / 86400000) : 0;
 
   const airlineSelect = `<form method="get" class="filters" style="margin:0">
     <select name="airline" onchange="this.form.submit()" aria-label="Airline">
@@ -54,9 +64,15 @@ export async function routePage(env, url, origin, dest, me = null) {
       </div>
       <div class="meta" style="margin-top:8px">${niceDate(best.depart)} to ${niceDate(best.ret)} &middot; ${who(best)}</div>
       ${avg && fares.length > 1 ? `<div class="avgline big"><span>Average of all ${fares.length} dates checked</span><b>${money(avg)}</b>${avg > best.price ? `<span class="save">${money(avg - best.price)} less</span>` : ""}</div>` : ""}
-      <a class="btn" style="margin-top:12px" href="${flightsUrl(origin, dest, best.depart, best.ret)}" target="_blank" rel="noopener">Open on Google Flights</a>
+      ${cost?.total ? `<div class="avgline"><span>With a checked bag${cost.lines.length > 1 ? " and carry-on" : ""}</span><b>about ${money(cost.total)}</b><span class="muted small" style="margin-left:auto">${esc(cost.lines.join(", "))}</span></div>` : ""}
+      ${stay ? `<div class="avgline"><span>Whole trip with ${nights} nights' stay</span><b>about ${money(best.price + stay.cheapest * nights)}</b><span class="muted small" style="margin-left:auto">stays from ${money(stay.cheapest)}/night</span></div>` : ""}
+      <div class="row" style="margin-top:12px"><a class="btn" href="${flightsUrl(origin, dest, best.depart, best.ret)}" target="_blank" rel="noopener">Open on Google Flights</a>
+        ${shareButton({ title: `${from} to ${to}`, price: money(best.price), was: best.typical && best.typical > best.price ? `Usually ${money(best.typical)}` : "",
+          lines: [`${niceDate(best.depart)} to ${niceDate(best.ret)}`, who(best)], path: `/r/${origin}-${dest}` })}</div>
+      ${cost && !cost.total ? `<p class="muted small" style="margin:10px 0 0">${esc(cost.note)}</p>` : cost?.total ? `<p class="muted small" style="margin:10px 0 0">${esc(cost.note)}${beNote ? ` ${esc(beNote)}` : ""}</p>` : ""}
     </div>` : `<div class="card empty muted">No ${esc(airlineName(airline))} fares on this route in the latest check.</div>`}
 
+    ${call ? `<div class="verdict ${call.tone}"><b>${call.call}.</b> ${esc(call.why)}</div>` : ""}
     ${v ? `<div class="verdict ${v.tone}"><b>${v.label}.</b> ${esc(v.detail)}</div>` : ""}
 
     ${series.length >= 10 ? `
@@ -67,6 +83,7 @@ export async function routePage(env, url, origin, dest, me = null) {
     <h2>Lowest fare FareFall has seen, by day</h2>
     <div class="card">${chart(daily.map((d) => [d.day, d.low]), best)}</div>` : ""}
 
+    ${cal}
     <h2>Every date checked</h2>
     <p class="muted small" style="margin-top:-4px">Compared to the average of all ${fares.length} dates${avg ? ` (${money(avg)})` : ""}. Tap a date to open it on Google Flights.</p>
     <div class="card dates">
@@ -80,7 +97,9 @@ export async function routePage(env, url, origin, dest, me = null) {
       <b>Want an email when this route goes on sale?</b>
       <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales. No account needed to browse.</p>
       <a class="btn" href="/#signup">Get free alerts</a>
-    </div>`}`;
+    </div>`}
+    <p class="muted small" style="margin-top:18px"><a href="/from/${origin}">More from ${esc(from)}</a> &middot; <a href="/to/${dest}">More to ${esc(to)}</a> &middot; <a href="/calendar?from=${origin}">Calendar</a></p>
+    ${SHARE_SCRIPT}`;
   return page(`${from} to ${to}: FareFall`, body, { me, active: "fares", description: `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.` });
 }
 

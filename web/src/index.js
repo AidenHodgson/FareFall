@@ -5,6 +5,12 @@
 //   /u/<token>          a person's page: best fares on their routes plus settings
 //   /u/<token>/fares    every route they watch, best fare first
 //   /admin/<ADMIN_KEY>  add people and copy their links
+//   /calendar /breaks /weekends    everything with a date, on one calendar (calendar.js)
+//   /from/ATL /to/LIS              airport and destination pages (places.js)
+//   /archive /anywhere /trends /guides   past sales, budget trips, trends, guides (archive.js)
+//   /signin/code /signin/verify    6-digit email code sign-in (auth.js)
+//   /chat /api/chat                plain-English helper, off until ANTHROPIC_API_KEY is set (chat.js)
+//   /api/v1/...                    JSON for the phone app (api.js)
 
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
@@ -13,12 +19,18 @@ import {
   airlineName, regionOf,
 } from "./data.js";
 import {
-  accountFares, accountHome, accountRoutes, accountSettings, packInserts, starterInserts, userAction,
+  accountFares, accountHome, accountRoutes, accountSettings, accountTrips, packInserts, starterInserts, userAction,
 } from "./account.js";
+import { api } from "./api.js";
+import { anywherePage, archivePage, guidesIndex, studentGuide, trendsPage } from "./archive.js";
+import { codePage, handleCodeStart, handleCodeVerify, signinPage } from "./auth.js";
+import { breakPage, breaksIndex, calendarPage, weekendsPage } from "./calendar.js";
+import { chatApi, chatEnabled, chatPage } from "./chat.js";
+import { airportPage, destinationPage } from "./places.js";
 import { dispatch, recentRuns } from "./github.js";
-import { aboutPage, dealsPage, landingPage, privacyPage, signinPage } from "./landing.js";
+import { aboutPage, dealsPage, landingPage, privacyPage } from "./landing.js";
 import { routePage } from "./route.js";
-import { FAVICON, ago, esc, money, page, redirect } from "./ui.js";
+import { FAVICON, ago, esc, money, page, redirect, setChatOn } from "./ui.js";
 
 export default {
   // Cloudflare cron (wrangler.toml): start the price check on time, then the watchdog
@@ -50,10 +62,32 @@ async function route(request, env, ctx) {
   if (parts[0] === "favicon.svg" || parts[0] === "favicon.ico") {
     return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
   }
-  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\n", { headers: { "content-type": "text/plain" } });
+  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\nDisallow: /api/\n", { headers: { "content-type": "text/plain" } });
+  setChatOn(chatEnabled(env));
+  if (parts[0] === "api" && parts[1] === "v1") return api(request, env, ctx, parts);
 
-  // Who's signed in on this device (set when they open their private link)
-  const me = method === "GET" ? await currentUser(request, env) : null;
+  // Who's signed in on this device (set when they open their private link or sign in with a code)
+  const me = method === "GET" || (parts[0] === "api" && parts[1] === "chat") ? await currentUser(request, env) : null;
+  if (parts[0] === "api" && parts[1] === "chat" && method === "POST") return chatApi(request, env, me);
+
+  if (method === "GET") {
+    const one = (parts[1] || "").toUpperCase();
+    if (parts[0] === "calendar") return calendarPage(env, url, me);
+    if (parts[0] === "weekends") return weekendsPage(env, url, me);
+    if (parts[0] === "breaks" && !parts[1]) return breaksIndex(me);
+    if (parts[0] === "breaks" && parts[2]) return breakPage(env, url, me, parts[1], parts[2]);
+    if (parts[0] === "from" && /^[A-Z]{3}$/.test(one)) return airportPage(env, url, me, one);
+    if (parts[0] === "to" && /^[A-Z]{3}$/.test(one)) return destinationPage(env, url, me, one, ctx);
+    if (parts[0] === "archive") return archivePage(env, url, me);
+    if (parts[0] === "anywhere") return anywherePage(env, url, me);
+    if (parts[0] === "trends") return trendsPage(env, url, me);
+    if (parts[0] === "guides" && !parts[1]) return guidesIndex(me);
+    if (parts[0] === "guides" && parts[1] === "students") return studentGuide(me);
+    if (parts[0] === "chat") return chatPage(env, me);
+    if (parts[0] === "signin" && parts[1] === "code") return codePage(url);
+  }
+  if (parts[0] === "signin" && parts[1] === "code" && method === "POST") return handleCodeStart(request, env, ctx, await readForm(request));
+  if (parts[0] === "signin" && parts[1] === "verify" && method === "POST") return handleCodeVerify(env, await readForm(request));
 
   if (parts.length === 0) return landingPage(env, url, me);
   if (parts[0] === "deals" && method === "GET") return dealsPage(env, url, me);
@@ -63,7 +97,7 @@ async function route(request, env, ctx) {
   if (parts[0] === "fares" && method === "GET") return faresPage(env, url, me);
   if (parts[0] === "r" && parts[1] && method === "GET") {
     const m = parts[1].toUpperCase().match(/^([A-Z]{3})-([A-Z]{3})$/);
-    if (m) return routePage(env, url, m[1], m[2], me);
+    if (m) return routePage(env, url, m[1], m[2], me, ctx);
   }
   if (parts[0] === "logout") {
     return new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": "fw=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
@@ -88,6 +122,7 @@ async function route(request, env, ctx) {
     if (method === "GET" && parts[2] === "fares") return remember(await accountFares(env, user, base, url, msg), user);
     if (method === "GET" && parts[2] === "routes") return remember(await accountRoutes(env, user, base, msg), user);
     if (method === "GET" && parts[2] === "settings") return remember(await accountSettings(env, user, base, msg), user);
+    if (method === "GET" && parts[2] === "trips") return remember(await accountTrips(env, user, base, msg), user);
     if (method === "POST" && parts[2] === "delete") {
       const form = await readForm(request);
       if (form.get("confirm") !== "yes") return redirect(`${base}/settings?m=${encodeURIComponent("Tick the box to confirm deleting your account")}`);
@@ -96,6 +131,12 @@ async function route(request, env, ctx) {
         env.DB.prepare("DELETE FROM watches WHERE user_id = ?").bind(user.id),
         env.DB.prepare("DELETE FROM outbox WHERE user_id = ?").bind(user.id),
         env.DB.prepare("DELETE FROM digests WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM bookings WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM budget_alerts WHERE budget_id IN (SELECT id FROM budget_watches WHERE user_id = ?)").bind(user.id),
+        env.DB.prepare("DELETE FROM budget_watches WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM login_codes WHERE user_id = ?").bind(user.id),
+        env.DB.prepare("DELETE FROM chat_usage WHERE user_id = ?").bind(user.id),
         env.DB.prepare("DELETE FROM signups WHERE email = ?").bind(user.email),
         env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
       ]);
@@ -106,7 +147,7 @@ async function route(request, env, ctx) {
     if (method === "POST") {
       const form = await readForm(request);
       const result = await userAction(env, user, parts.slice(2).join("/"), form);
-      const back = { routes: "/routes", settings: "/settings", fares: "/fares" }[form.get("back")] || "";
+      const back = { routes: "/routes", settings: "/settings", fares: "/fares", trips: "/trips" }[form.get("back")] || "";
       return redirect(`${base}${back}?m=${encodeURIComponent(result)}`);
     }
   }
@@ -405,7 +446,7 @@ async function setSetting(env, key, value) {
 async function currentUser(request, env) {
   const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)fw=([A-Za-z0-9_-]{10,})/);
   if (!m) return null;
-  return await env.DB.prepare("SELECT id, name, token FROM users WHERE token = ?").bind(m[1]).first();
+  return await env.DB.prepare("SELECT id, name, token, school FROM users WHERE token = ?").bind(m[1]).first();
 }
 
 // Remember this person on this device so public pages can link to their page

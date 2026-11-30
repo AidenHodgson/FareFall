@@ -9,10 +9,11 @@ import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
   MAX_ROUTES, NEARBY, NEARBY_SAVINGS, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
 } from "./data.js";
+import { SCHOOLS, schoolSelect } from "./schools.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 
 function subnav(base, on) {
-  const tabs = [["home", base, "Home"], ["fares", `${base}/fares`, "Fares"], ["routes", `${base}/routes`, "Routes"], ["settings", `${base}/settings`, "Settings"]];
+  const tabs = [["home", base, "Home"], ["fares", `${base}/fares`, "Fares"], ["routes", `${base}/routes`, "Routes"], ["trips", `${base}/trips`, "Trips"], ["settings", `${base}/settings`, "Settings"]];
   return `<div class="subnav">${tabs.map(([k, h, n]) => `<a href="${h}" class="${k === on ? "on" : ""}">${n}</a>`).join("")}</div>`;
 }
 
@@ -127,6 +128,63 @@ export async function accountRoutes(env, user, base, msg) {
   return shell(user, base, "routes", "Your routes", body, msg);
 }
 
+export async function accountTrips(env, user, base, msg) {
+  const [{ results: trips }, { results: budgets }, home] = await Promise.all([
+    env.DB.prepare("SELECT * FROM bookings WHERE user_id = ? ORDER BY depart_date").bind(user.id).all(),
+    env.DB.prepare("SELECT * FROM budget_watches WHERE user_id = ? ORDER BY id").bind(user.id).all(),
+    env.DB.prepare("SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1").bind(user.id).first(),
+  ]);
+  const origin = home?.origin || DEFAULT_ORIGIN;
+  const today = new Date().toISOString().slice(0, 10);
+  const tripRow = (t) => {
+    const diff = t.last_price != null ? t.price_paid - t.last_price : null;
+    return `<div class="toggle"><div><b>${esc(CITY[t.origin] || t.origin)} to ${esc(CITY[t.destination] || t.destination)}</b>
+      <div class="muted small">${niceDate(t.depart_date)} to ${niceDate(t.return_date)}${t.airline ? ` &middot; ${esc(airlineName(t.airline))}` : ""} &middot; paid ${money(t.price_paid)}</div>
+      <div class="small ${diff > 0 ? "salecolor" : "muted"}">${t.last_price == null ? "First check within a few hours" : diff > 0 ? `Now ${money(t.last_price)}, ${money(diff)} less than you paid` : `Now ${money(t.last_price)}`}${t.last_checked ? ` &middot; checked ${ago(t.last_checked)}` : ""}</div></div>
+      <form method="post" action="${base}/booking/${t.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div>`;
+  };
+  const body = `
+    <h1>Trips</h1>
+    <h2>Booked trips</h2>
+    <p class="muted small" style="margin-top:-4px">Already bought a ticket? Add it and FareFall re-checks the price every few hours. If it drops, you get an email: many fares let you rebook and keep the difference as a credit.</p>
+    <div class="card">${trips.filter((t) => t.return_date >= today).map(tripRow).join("") || `<p class="muted" style="margin:0">No trips yet.</p>`}</div>
+    <form method="post" action="${base}/booking-add" class="card stack">
+      <input type="hidden" name="back" value="trips">
+      <div class="row">
+        <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
+        <label style="max-width:110px">To <input name="destination" maxlength="3" required class="code" list="airports"></label>
+        <label>Airline <select name="airline"><option value="">Any</option>${AIRLINES.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</select></label>
+      </div>
+      <div class="row">
+        <label>Leave <input type="date" name="depart" min="${today}" required></label>
+        <label>Return <input type="date" name="return" min="${today}" required></label>
+      </div>
+      <div class="row">
+        <label>Price you paid <input type="number" name="paid" min="20" max="20000" required placeholder="642"></label>
+        <label>Tell me if it drops by <select name="min_drop">${[25, 40, 75, 100, 150].map((n) => `<option value="${n}"${n === 40 ? " selected" : ""}>${money(n)}+</option>`).join("")}</select></label>
+      </div>
+      <button>Add trip</button>
+    </form>
+
+    <h2>Anywhere under a budget</h2>
+    <p class="muted small" style="margin-top:-4px">Get an email when any place, not just your routes, drops under your budget. Explore leads get a real price check first.</p>
+    <div class="card">${budgets.map((b) => `<div class="toggle"><div><b>Anywhere under ${money(b.max_price)}</b>
+      <div class="muted small">From ${esc(CITY[b.origin] || b.origin)} &middot; ${b.region === "any" ? "any region" : esc((REGIONS.find(([k]) => k === b.region) || [0, b.region])[1])} &middot; next ${b.months_ahead} months</div></div>
+      <div class="row nowrap"><a class="btn ghost small" href="/anywhere?from=${b.origin}&max=${b.max_price}${b.region !== "any" ? `&region=${b.region}` : ""}">See now</a>
+      <form method="post" action="${base}/budget/${b.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div></div>`).join("") || `<p class="muted" style="margin:0">None yet.</p>`}</div>
+    <form method="post" action="${base}/budget-add" class="card stack">
+      <input type="hidden" name="back" value="trips">
+      <div class="row">
+        <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
+        <label>Under <input type="number" name="max" min="50" max="5000" step="25" value="400" required></label>
+        <label>Where <select name="region"><option value="any">Anywhere</option>${REGIONS.filter(([r]) => r !== "all").map(([r, n]) => `<option value="${r}">${n}</option>`).join("")}</select></label>
+      </div>
+      <button>Add budget watch</button>
+    </form>
+    <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>`;
+  return shell(user, base, "trips", "Trips", body, msg);
+}
+
 export async function accountSettings(env, user, base, msg) {
   const wanted = (user.airlines || "").split(",").filter(Boolean);
   const home = await env.DB.prepare(
@@ -150,6 +208,14 @@ export async function accountSettings(env, user, base, msg) {
       <div class="toggle"><div><b>Check-in email ${user.digest ? "on" : "off"}</b><div class="muted small">Sunday and Wednesday at 10 AM: proof it's running and the closest fares</div></div>
         <form method="post" action="${base}/digest"><input type="hidden" name="back" value="settings"><button class="ghost small">${user.digest ? "Turn off" : "Turn on"}</button></form></div>
     </div>
+    <h2 id="school">School breaks</h2>
+    <form method="post" action="${base}/school" class="card stack">
+      <input type="hidden" name="back" value="settings">
+      <label>Your school ${schoolSelect("school", user.school || "")}</label>
+      <label class="inline"><input type="checkbox" name="breaks_only" value="1"${user.breaks_only ? " checked" : ""}> Only email me about trips that fit my breaks</label>
+      <p class="muted small" style="margin:0">With a school picked, FareFall also checks the first day of each break on your routes and shows your breaks on the <a href="/calendar">calendar</a>.</p>
+      <button>Save</button>
+    </form>
     <h2 id="nearby">Nearby airports</h2>
     ${nearbyForm(user, base, cur)}
     <h2 id="airlines">Airlines</h2>
@@ -307,6 +373,46 @@ export function starterInserts(env, userId, origin, existing) {
 }
 
 export async function userAction(env, user, action, form) {
+  if (action === "school") {
+    const school = SCHOOLS[form.get("school")] ? String(form.get("school")) : null;
+    await env.DB.prepare("UPDATE users SET school = ?, breaks_only = ? WHERE id = ?")
+      .bind(school, school && form.get("breaks_only") ? 1 : 0, user.id).run();
+    return school ? `Saved. ${SCHOOLS[school].name} breaks are on your calendar.` : "No school set";
+  }
+  if (action === "booking-add") {
+    const o = code(form.get("origin")), d = code(form.get("destination"));
+    const dep = String(form.get("depart") || ""), ret = String(form.get("return") || "");
+    const paid = parseInt(form.get("paid"), 10);
+    const airline = AIRLINE_CODES.has(form.get("airline")) ? form.get("airline") : null;
+    const drop = [25, 40, 75, 100, 150].includes(parseInt(form.get("min_drop"), 10)) ? parseInt(form.get("min_drop"), 10) : 40;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!o || !d || o === d) return "Use 3-letter airport codes, like ATL and LIS";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dep) || !/^\d{4}-\d{2}-\d{2}$/.test(ret) || dep <= today || ret <= dep) return "Check the dates: leave after today, return after you leave";
+    if (!(paid >= 20 && paid <= 20000)) return "Enter the price you paid";
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ?").bind(user.id).first();
+    if (n.n >= 10) return "That's 10 trips, the limit. Remove an old one first.";
+    await env.DB.prepare("INSERT INTO bookings (user_id, origin, destination, depart_date, return_date, airline, price_paid, min_drop) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(user.id, o, d, dep, ret, airline, paid, drop).run();
+    return `Watching your ${CITY[d] || d} trip. First check within a few hours.`;
+  }
+  const bm = action.match(/^(booking|budget)\/(\d+)\/delete$/);
+  if (bm) {
+    const table = bm[1] === "booking" ? "bookings" : "budget_watches";
+    await env.DB.prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`).bind(bm[2], user.id).run();
+    if (bm[1] === "budget") await env.DB.prepare("DELETE FROM budget_alerts WHERE budget_id = ?").bind(bm[2]).run();
+    return "Removed";
+  }
+  if (action === "budget-add") {
+    const o = code(form.get("origin"));
+    const max = parseInt(form.get("max"), 10);
+    const region = REGIONS.some(([r]) => r === form.get("region")) && form.get("region") !== "all" ? String(form.get("region")) : "any";
+    if (!o) return "Use a 3-letter airport code, like ATL";
+    if (!(max >= 50 && max <= 5000)) return "Pick a budget between $50 and $5,000";
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM budget_watches WHERE user_id = ?").bind(user.id).first();
+    if (n.n >= 5) return "That's 5 budget watches, the limit";
+    await env.DB.prepare("INSERT INTO budget_watches (user_id, origin, max_price, region) VALUES (?, ?, ?, ?)").bind(user.id, o, max, region).run();
+    return `Watching anywhere under ${money(max)} from ${CITY[o] || o}`;
+  }
   if (action === "alerts") {
     await env.DB.prepare("UPDATE users SET active = ? WHERE id = ?").bind(user.active ? 0 : 1, user.id).run();
     return user.active ? "Sale emails paused" : "Sale emails are back on";
@@ -403,4 +509,9 @@ export async function userAction(env, user, action, form) {
     return `Saved ${label}`;
   }
   return "Unknown action";
+}
+
+function code(v) {
+  const c = (v || "").toString().trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(c) ? c : null;
 }
