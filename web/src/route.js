@@ -13,7 +13,7 @@ export async function routePage(env, url, origin, dest, me = null) {
     return page("Route not found", `<h1>No fares yet</h1><p class="lede">Flightwatch isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
   const { results: rows } = await env.DB.prepare(
-    `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-75 minutes')
+    `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-20 minutes')
      ORDER BY depart_date`
   ).bind(origin, dest, cabin, last.t).all();
   const trendRow = await env.DB.prepare(

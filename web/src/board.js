@@ -11,10 +11,16 @@ export async function latestRows(env) {
   const last = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
   if (!last?.t) return { rows: [], checkedAt: null };
   const { results } = await env.DB.prepare(
-    `SELECT origin, destination, cabin, depart_date, return_date, price, typical, range_low, range_high,
-            airline, stops, airline_prices
-     FROM prices WHERE checked_at >= datetime(?, '-75 minutes')`
-  ).bind(last.t).all();
+    // Each route's own latest check (its dates are all searched within a minute or two),
+    // so two runs close together never get counted twice
+    `SELECT p.origin, p.destination, p.cabin, p.depart_date, p.return_date, p.price, p.typical, p.range_low,
+            p.range_high, p.airline, p.stops, p.airline_prices
+     FROM prices p
+     JOIN (SELECT origin, destination, cabin, MAX(checked_at) AS m FROM prices
+           WHERE checked_at >= datetime(?, '-12 hours') GROUP BY origin, destination, cabin) x
+       ON x.origin = p.origin AND x.destination = p.destination AND x.cabin = p.cabin
+     WHERE p.checked_at >= datetime(?, '-12 hours') AND p.checked_at >= datetime(x.m, '-20 minutes')`
+  ).bind(last.t, last.t).all();
   return { rows: results, checkedAt: last.t };
 }
 
