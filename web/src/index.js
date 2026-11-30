@@ -16,9 +16,9 @@ import {
   accountFares, accountHome, accountRoutes, accountSettings, packInserts, starterInserts, userAction,
 } from "./account.js";
 import { dispatch } from "./github.js";
-import { aboutPage, dealsPage, landingPage } from "./landing.js";
+import { aboutPage, dealsPage, landingPage, signinPage } from "./landing.js";
 import { routePage } from "./route.js";
-import { ago, esc, money, page, redirect } from "./ui.js";
+import { FAVICON, ago, esc, money, page, redirect } from "./ui.js";
 
 export default {
   // Cloudflare cron (wrangler.toml): start the price check on time
@@ -45,12 +45,18 @@ async function route(request, env, ctx) {
   const parts = url.pathname.split("/").filter(Boolean);
   const method = request.method;
 
+  if (parts[0] === "favicon.svg" || parts[0] === "favicon.ico") {
+    return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
+  }
+  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\n", { headers: { "content-type": "text/plain" } });
+
   // Who's signed in on this device (set when they open their private link)
   const me = method === "GET" ? await currentUser(request, env) : null;
 
   if (parts.length === 0) return landingPage(env, url, me);
   if (parts[0] === "deals" && method === "GET") return dealsPage(env, url, me);
   if (parts[0] === "how" && method === "GET") return aboutPage(env, me);
+  if (parts[0] === "signin" && method === "GET") return signinPage(url, me);
   if (parts[0] === "fares" && method === "GET") return faresPage(env, url, me);
   if (parts[0] === "r" && parts[1] && method === "GET") {
     const m = parts[1].toUpperCase().match(/^([A-Z]{3})-([A-Z]{3})$/);
@@ -115,6 +121,10 @@ async function route(request, env, ctx) {
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).bind(next).run();
       return redirect(`${base}?m=${encodeURIComponent(next === "1" ? "Sign-ups are open" : "Sign-ups are closed")}`);
     }
+    if (method === "POST" && parts[2] === "test-emails") {
+      const r = await dispatch(env, "preview-emails.yml");
+      return redirect(`${base}?m=${encodeURIComponent(r.ok ? "Sending one of every email to you. Give it about a minute." : `Couldn't start it: ${r.error}`)}`);
+    }
     if (method === "POST" && parts[2] === "check") {
       const r = await dispatch(env, "check.yml", { source: "manual" });
       return redirect(`${base}?m=${encodeURIComponent(r.ok ? "Price check started. Takes about 10 minutes." : `Couldn't start it: ${r.error}`)}`);
@@ -134,9 +144,13 @@ async function faresPage(env, url, me) {
   const region = url.searchParams.get("region") || "all";
   const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
   const sort = url.searchParams.get("sort") === "price" ? "price" : "deal";
+  const fromParam = (url.searchParams.get("from") || "").toUpperCase();
   const { rows, checkedAt } = await latestRows(env);
 
   let fares = bestPerRoute(rows, { airlines: airline ? [airline] : [], mode: "only" });
+  const origins = [...new Set(fares.map((f) => f.origin))].sort();
+  const from = origins.includes(fromParam) ? fromParam : "";
+  if (from) fares = fares.filter((f) => f.origin === from);
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
   for (const f of fares) { counts.all++; counts[f.region]++; }
   if (region !== "all") fares = fares.filter((f) => f.region === region);
@@ -144,7 +158,7 @@ async function faresPage(env, url, me) {
   const sales = fares.filter((f) => f.sale).length;
 
   const q = (o) => {
-    const p = new URLSearchParams({ region, airline, sort, ...o });
+    const p = new URLSearchParams({ region, airline, sort, from, ...o });
     for (const [k, v] of [...p]) if (!v || (k === "region" && v === "all") || (k === "sort" && v === "deal")) p.delete(k);
     const s = p.toString();
     return s ? `/fares?${s}` : "/fares";
@@ -157,7 +171,7 @@ async function faresPage(env, url, me) {
     <p class="lede">The best round trip on every route Flightwatch watches, compared to Google's typical price for the same trip. Tap a fare for its price history and every date.</p>
     <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${counts.all} routes</span><span>${sales ? `<b style="color:var(--sale)">${sales} on sale</b>` : "No big sales right now"}</span></div>
     <div class="pills">${pills}</div>
-    ${filterForm(url, { region, airline, sort })}
+    ${filterForm(url, { region, airline, sort, from, origins })}
     ${fares.length ? `<div class="fares">${fares.map((f) => fareCard(f, airline)).join("")}</div>`
       : `<div class="card empty muted">${airline ? `No ${esc(airlineName(airline))} fares on these routes in the latest check.` : "No fares yet. The first check fills this in."}</div>`}
     <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, at least 30% under the typical price, and at least $150 saved. Those are the fares Flightwatch emails about.</p>
@@ -166,9 +180,12 @@ async function faresPage(env, url, me) {
   return page("All fares: Flightwatch", body, { wide: true, me, active: "fares", description: "The best current round-trip fare on every route Flightwatch watches, compared to Google's typical price." });
 }
 
-function filterForm(url, { region, airline, sort }, action = "/fares") {
+function filterForm(url, { region, airline, sort, from = "", origins = [] }, action = "/fares") {
   return `<form method="get" action="${action}" class="filters">
     ${region && region !== "all" ? `<input type="hidden" name="region" value="${esc(region)}">` : ""}
+    ${origins.length > 1 ? `<select name="from" onchange="this.form.submit()" aria-label="From">
+      <option value="">From anywhere</option>
+      ${origins.map((o) => `<option value="${o}"${o === from ? " selected" : ""}>From ${esc(CITY[o] || o)}</option>`).join("")}</select>` : ""}
     <select name="airline" onchange="this.form.submit()" aria-label="Airline">
       <option value="">Any airline</option>
       ${AIRLINES.map(([c, n]) => `<option value="${c}"${c === airline ? " selected" : ""}>${n}</option>`).join("")}
@@ -225,9 +242,9 @@ async function signup(request, env, ctx) {
 
 async function lostLink(request, env, ctx) {
   const form = await readForm(request);
-  const back = (m) => redirect(`/?m=${encodeURIComponent(m)}#signup`);
+  const back = (m) => redirect(form.get("from") === "signin" ? `/signin?m=${encodeURIComponent(m)}` : `/?m=${encodeURIComponent(m)}#signup`);
   const email = (form.get("email") || "").toString().trim().toLowerCase();
-  const msg = "If that email is signed up, your link is on its way.";
+  const msg = "If that email has an account, your sign-in link is on its way. Check your inbox (and spam) in a minute or two.";
   if (form.get("website") || !email) return back(msg);
   const u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
   if (u) {
@@ -283,6 +300,8 @@ async function adminPage(env, url, base, msg) {
     <div class="card">
       <div class="toggle"><div><b>Sign-ups ${st.open === "0" ? "closed" : "open"}</b><div class="muted small">Anyone can join from the home page</div></div>
         <form method="post" action="${base}/signups"><button class="ghost small">${st.open === "0" ? "Open" : "Close"}</button></form></div>
+      <div class="toggle"><div><b>Send me test emails</b><div class="muted small">One of every email (sale, check-in, welcome, link), built from today's prices. Only goes to you.</div></div>
+        <form method="post" action="${base}/test-emails"><button class="ghost small">Send</button></form></div>
       <div class="toggle"><div><b>Run a price check now</b><div class="muted small">On-time trigger: ${esc(st.cf || "not run yet")}</div></div>
         <form method="post" action="${base}/check"><button class="ghost small">Start</button></form></div>
       ${st.queued || st.mailerr ? `<div class="toggle"><div><b>Email queue</b><div class="muted small">${st.queued} waiting${st.mailerr ? `, last error: ${esc(st.mailerr)}` : ""}</div></div></div>` : ""}

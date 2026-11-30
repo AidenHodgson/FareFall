@@ -23,10 +23,9 @@ function regionTiles(fares) {
 }
 
 function signupBlock(open, msg) {
-  const homes = SIGNUP_ORIGINS.map((c) => CITY[c] || c).join(", ");
   return `<section id="signup" class="card signup">
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
-      <h2 style="margin-top:0">Get free sale alerts</h2>
+      <div class="row between"><h2 style="margin:0">Get free sale alerts</h2><a class="small" href="/signin">Already signed up? Sign in</a></div>
       ${open ? `
       <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means Flightwatch emails you when a route you care about goes on sale. No password: we email you a link that works as your login.</p>
       <form method="post" action="/signup" class="stack">
@@ -34,21 +33,16 @@ function signupBlock(open, msg) {
           <label>First name <input name="name" required maxlength="40" autocomplete="given-name"></label>
           <label>Email <input name="email" type="email" required maxlength="120" autocomplete="email"></label>
         </div>
-        <label>Home airport <select name="origin">${SIGNUP_ORIGINS.map((c) => `<option value="${c}">${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
+        <label>Home airport <select name="origin">${[...SIGNUP_ORIGINS].sort((a, b) => (CITY[a] || a).localeCompare(CITY[b] || b)).map((c) => `<option value="${c}"${c === "ATL" ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
         <fieldset class="packs"><legend>You'll start with ${DEFAULT_ROUTES.length} routes to Europe, Canada and Asia. Also watch:</legend>
           ${Object.entries(PACKS).map(([k, p]) => `<label class="inline"><input type="checkbox" name="pack" value="${k}"> <span><b>${p.name}</b> <span class="muted small">${p.blurb}</span></span></label>`).join("")}
         </fieldset>
         <label class="inline"><input type="checkbox" name="digest" value="1" checked> Also send a short check-in Sunday and Wednesday mornings</label>
         <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
         <button class="big">Sign up free</button>
-        <p class="muted small" style="margin:0">Home airports open right now: ${esc(homes)}. You can change everything later.</p>
+        <p class="muted small" style="margin:0">${SIGNUP_ORIGINS.length} U.S. home airports. You can change everything later, including your home airport.</p>
       </form>` : `<p class="muted">Sign-ups are closed for the moment. Everything else is still free to browse.</p>`}
-      <details class="lost"><summary class="small">Already signed up? Get your link</summary>
-        <form method="post" action="/link" class="row" style="margin-top:10px">
-          <input name="email" type="email" required placeholder="you@example.com" style="flex:1;min-width:200px">
-          <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-          <button class="ghost">Email me my link</button>
-        </form></details>
+
     </section>`;
 }
 
@@ -60,23 +54,25 @@ export async function landingPage(env, url, me) {
   ).first();
   const feature = sales[0] || fares[0];
   const preview = (sales.length >= 3 ? sales : fares).slice(1, 7);
-  const homes = SIGNUP_ORIGINS.map((c) => CITY[c] || c).join(", ");
+  const origins = [...new Set(fares.map((f) => f.origin))];
+  const from = origins.length === 1 ? (CITY[origins[0]] || origins[0]) : `${origins.length} U.S. cities`;
 
   const body = `
     ${me ? `<div class="note row between"><span>Welcome back, ${esc(me.name)}.</span><a href="/u/${me.token}">Go to your page &rsaquo;</a></div>` : ""}
     <section class="hero hero-grid">
       <div>
-        <div class="eyebrow">Free flight sale alerts from ${esc(homes)}</div>
+        <div class="eyebrow">Free flight sale alerts &middot; ${SIGNUP_ORIGINS.length} home airports</div>
         <h1 class="display">Catch the big flight sales without hunting for them.</h1>
         <p class="lede big">Flightwatch checks Google Flights every few hours across ${fares.length} routes and months of dates, and compares every fare to its normal price. Browse it all free, no account needed. Sign up only if you want an email when a sale hits.</p>
         <div class="row"><a class="btn big" href="/deals">See today's deals</a><a class="btn big ghost" href="#signup">Get free alerts</a></div>
+        ${me ? "" : `<p class="muted small" style="margin:10px 0 0">Already have alerts? <a href="/signin">Sign in</a></p>`}
         <div class="stats">
           <div><b>${sales.length}</b><span>on sale right now</span></div>
           <div><b>${fares.length}</b><span>routes watched</span></div>
           <div><b>${(week?.fares || 0).toLocaleString("en-US")}</b><span>fares checked this week</span></div>
         </div>
       </div>
-      ${feature ? `<div><div class="muted small" style="margin-bottom:6px">${feature.sale ? "Biggest sale right now" : "Best deal right now"} &middot; updated ${ago(checkedAt)}</div>${fareCard(feature)}</div>` : ""}
+      ${feature ? `<div><div class="muted small" style="margin-bottom:6px">${feature.sale ? "Biggest sale right now" : "Best deal right now"} from ${esc(from)} &middot; updated ${ago(checkedAt)}</div>${fareCard(feature)}</div>` : ""}
     </section>
 
     <h2 style="margin-top:44px">Browse by region</h2>
@@ -103,17 +99,22 @@ export async function landingPage(env, url, me) {
 export async function dealsPage(env, url, me) {
   const { fares, checkedAt, sales } = await liveData(env);
   const region = url.searchParams.get("region") || "all";
-  const inRegion = (f) => region === "all" || f.region === region;
+  const origins = [...new Set(fares.map((f) => f.origin))].sort();
+  const from = origins.includes((url.searchParams.get("from") || "").toUpperCase()) ? url.searchParams.get("from").toUpperCase() : "";
+  const inRegion = (f) => (region === "all" || f.region === region) && (!from || f.origin === from);
   const close = fares.filter((f) => !f.sale && f.pct >= 15);
   const counts = {};
   for (const f of [...sales, ...close]) counts[f.region] = (counts[f.region] || 0) + 1;
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
-    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals${r === "all" ? "" : `?region=${r}`}">${n}</a>`).join("");
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals?${new URLSearchParams({ ...(r === "all" ? {} : { region: r }), ...(from ? { from } : {}) })}">${n}</a>`).join("");
   const s = sales.filter(inRegion), c = close.filter(inRegion);
   const body = `
     <h1>Deals</h1>
     <p class="lede">Every route that's on sale right now, then the ones getting close. Updated ${ago(checkedAt)}. Tap a deal for its price history and every date.</p>
     <div class="pills">${pills}</div>
+    ${origins.length > 1 ? `<form method="get" class="filters">${region !== "all" ? `<input type="hidden" name="region" value="${esc(region)}">` : ""}
+      <select name="from" onchange="this.form.submit()" aria-label="From"><option value="">From anywhere</option>
+      ${origins.map((o) => `<option value="${o}"${o === from ? " selected" : ""}>From ${esc(CITY[o] || o)}</option>`).join("")}</select></form>` : ""}
     <h2>On sale <span class="muted" style="font-weight:500">${s.length}</span></h2>
     <p class="muted small" style="margin-top:-4px">Below the usual range, at least 30% under the typical price, and $150+ saved.</p>
     ${s.length ? `<div class="fares">${s.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Nothing on sale here right now. Sales come and go fast, so check back.</div>`}
@@ -122,7 +123,28 @@ export async function dealsPage(env, url, me) {
     ${c.length ? `<div class="fares">${c.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">None right now.</div>`}
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Get these in your inbox</b>
       <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/#signup">Get free alerts</a></div>`}`;
-  return page("Deals: Flightwatch", body, { wide: true, me, active: "deals", description: "Flights on sale right now from Atlanta, compared to Google's typical price." });
+  return page("Deals: Flightwatch", body, { wide: true, me, active: "deals", description: "Flights on sale right now, compared to Google's typical price." });
+}
+
+export function signinPage(url, me) {
+  const msg = url.searchParams.get("m");
+  const body = `
+    <div class="signin-wrap">
+      ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
+      <h1>Sign in</h1>
+      ${me ? `<p class="lede">You're signed in on this device as ${esc(me.name)}.</p><a class="btn big" href="/u/${me.token}">Go to your page</a>` : `
+      <p class="lede">Flightwatch doesn't use passwords. Enter your email and we'll send your sign-in link. After you open it once, this device remembers you.</p>
+      <form method="post" action="/link" class="card stack">
+        <label>Email <input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+        <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+        <input type="hidden" name="from" value="signin">
+        <button class="big">Email me my sign-in link</button>
+      </form>
+      <p class="muted small">Tip: every Flightwatch email has a "Your page" link that signs you in too.</p>
+      <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
+        <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
+    </div>`;
+  return page("Sign in: Flightwatch", body, { me, active: "signin" });
 }
 
 export async function aboutPage(env, me) {
@@ -132,7 +154,7 @@ export async function aboutPage(env, me) {
     <p class="lede">A free, automatic way to catch big flight sales. Built as a side project, open source, no ads.</p>
 
     <h2>What it watches</h2>
-    <p>${fares.length} round-trip routes from Atlanta right now: Europe, Asia, Canada, beaches, U.S. cities and farther away. For each route it checks a departure date about every 10 days across the next 6 months, and rotates between short, medium and long trips so every trip length gets covered.</p>
+    <p>${fares.length} round-trip routes right now: Europe, Asia, Canada, beaches, U.S. cities and farther away. For each route it checks a departure date about every 10 days across the next 6 months, and rotates between short, medium and long trips so every trip length gets covered.</p>
 
     <h2>How it decides what's a sale</h2>
     <p>Every Google Flights search comes with Google's own read on that exact trip: a typical price, a usual price range and 60 days of price history. A fare counts as a sale only when it's:</p>
@@ -160,7 +182,7 @@ export async function aboutPage(env, me) {
       <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Flightwatch is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
       <details><summary>Do I book through Flightwatch?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
       <details><summary>How fresh are the prices?</summary><p>Checked about every 3 hours. Sale fares can disappear within hours, so check soon when you see one.</p></details>
-      <details><summary>Which home airports work?</summary><p>Atlanta for now. More may come.</p></details>
+      <details><summary>Which home airports work?</summary><p>${SIGNUP_ORIGINS.length} so far: ${SIGNUP_ORIGINS.map((c) => esc(CITY[c] || c)).join(", ")}. Pick yours when you sign up, and change it anytime in your settings.</p></details>
       <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
     </div>
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Ready for sale alerts?</b>

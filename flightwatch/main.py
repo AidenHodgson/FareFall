@@ -2,8 +2,8 @@
 
 Usage:
   python -m flightwatch.main            # normal run
-  python -m flightwatch.main --test     # also email everyone a short "you're
-                                        # set up" note to check email works
+  python -m flightwatch.main --test     # also email the admin a short "email
+                                        # is working" note
 """
 import argparse
 import json
@@ -18,6 +18,7 @@ from .search import PriceChecker, booking_link, sample_departures
 
 log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
+MAX_ROUTES_PER_RUN = 120  # about 30 to 40 minutes of searches
 
 
 def load_watches(db):
@@ -195,10 +196,19 @@ def run(test=False, dry_run=False):
     groups = {}
     for w in watches:
         groups.setdefault(route_key(w), []).append(w)
-    # Keep a run to a reasonable number of Google searches as more routes get added
-    if not os.environ.get("SAMPLE_EVERY_DAYS") and len(groups) > 60:
-        every = 14
-    log.info("%d people watching %d unique routes, a date every %d days", len({w['user_id'] for w in watches}), len(groups), every)
+    # Keep a run to a reasonable number of Google searches as more people and home
+    # airports join: space dates out, and past MAX_ROUTES_PER_RUN check the routes in
+    # turns (each route every 2nd or 3rd run) instead of making one run hours long.
+    total = len(groups)
+    if not os.environ.get("SAMPLE_EVERY_DAYS"):
+        every = 10 if total <= 60 else 14 if total <= 150 else 21
+    turns = max(1, -(-total // MAX_ROUTES_PER_RUN))
+    if turns > 1:
+        slot = int(time.time() // (3 * 3600)) % turns
+        keys = sorted(groups)
+        groups = {k: groups[k] for i, k in enumerate(keys) if i % turns == slot}
+    log.info("%d people watching %d unique routes; checking %d this run (turn %d of %d), a date every %d days",
+             len({w['user_id'] for w in watches}), total, len(groups), (slot + 1) if turns > 1 else 1, turns, every)
 
     # Recent alerts for everyone in one call, to avoid a database call per route per person
     recent_alerts = {}
@@ -322,31 +332,28 @@ def run(test=False, dry_run=False):
 
 
 def send_setup_emails(watches, site):
-    """One short note per person so you can confirm email works. No fares."""
-    people = {}
-    for w in watches:
-        people.setdefault(w["user_email"], {"name": w["user_name"], "token": w.get("user_token"), "n": 0})["n"] += 1
-    failed, errors = [], []
-    for email, p in people.items():
-        manage_url = f"{site}/u/{p['token']}" if site and p.get("token") else None
-        subject, html, text = mailer.render_setup(p["name"], p["n"], manage_url)
-        try:
-            mailer.send(email, subject, html, text)
-            log.info("sent setup email to %s", email)
-        except Exception as e:
-            failed.append(email)
-            errors.append(str(e))
-            log.error("could not email %s: %s", email, e)
-            if isinstance(e, mailer.EmailLoginError):
-                break
-    return failed, errors
-
+    """Test mode: one short "email is working" note, to the admin only (ADMIN_EMAIL, or
+    the first account). Nobody else gets test emails."""
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    mine = [w for w in watches if (w["user_email"] == admin_email if admin_email else w["user_id"] == min(x["user_id"] for x in watches))]
+    if not mine:
+        return [], []
+    w = mine[0]
+    manage_url = f"{site}/u/{w['user_token']}" if site and w.get("user_token") else None
+    subject, html, text = mailer.render_setup(w["user_name"], len(mine), manage_url)
+    try:
+        mailer.send(w["user_email"], subject, html, text)
+        log.info("sent setup email to the admin")
+        return [], []
+    except Exception as e:
+        log.error("could not send the test email: %s", e)
+        return [w["user_email"]], [str(e)]
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     p = argparse.ArgumentParser()
     p.add_argument("--test", "--report", dest="test", action="store_true",
-                   help="also send everyone a short setup email (no fares)")
+                   help="also email the admin a short test note (no fares)")
     p.add_argument("--dry-run", action="store_true",
                    help="check prices and print what would be sent, without saving or emailing")
     a = p.parse_args()

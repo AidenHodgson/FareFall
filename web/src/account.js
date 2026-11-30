@@ -7,7 +7,7 @@
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  MAX_ROUTES, PACKS, REGIONS, airlineName, regionOf,
+  MAX_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
 } from "./data.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 
@@ -127,8 +127,20 @@ export async function accountRoutes(env, user, base, msg) {
 
 export async function accountSettings(env, user, base, msg) {
   const wanted = (user.airlines || "").split(",").filter(Boolean);
+  const home = await env.DB.prepare(
+    "SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1"
+  ).bind(user.id).first();
+  const cur = home?.origin || DEFAULT_ORIGIN;
+  const options = [...new Set([...SIGNUP_ORIGINS, cur])].sort((a, b) => (CITY[a] || a).localeCompare(CITY[b] || b));
   const body = `
     <h1>Settings</h1>
+    <h2>Home airport</h2>
+    <form method="post" action="${base}/home" class="card stack">
+      <input type="hidden" name="back" value="settings">
+      <label>Fly from <select name="origin">${options.map((c) => `<option value="${c}"${c === cur ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
+      <p class="muted small" style="margin:0">Moves your ${home?.n || 0} routes from ${esc(CITY[cur] || cur)} to the new airport. Their settings stay the same.</p>
+      <button>Change home airport</button>
+    </form>
     <h2>Email</h2>
     <div class="card">
       <div class="toggle"><div><b>Sale emails ${user.active ? "on" : "paused"}</b><div class="muted small">To ${esc(user.email)}, only for big sales</div></div>
@@ -274,6 +286,27 @@ export async function userAction(env, user, action, form) {
   if (action === "digest") {
     await env.DB.prepare("UPDATE users SET digest = ? WHERE id = ?").bind(user.digest ? 0 : 1, user.id).run();
     return user.digest ? "Check-in emails off" : "Check-in emails on";
+  }
+  if (action === "home") {
+    const to = String(form.get("origin") || "").toUpperCase();
+    if (!/^[A-Z]{3}$/.test(to)) return "Pick an airport";
+    const { results: ws } = await env.DB.prepare("SELECT id, origin, destination FROM watches WHERE user_id = ?").bind(user.id).all();
+    const counts = {};
+    for (const w of ws) counts[w.origin] = (counts[w.origin] || 0) + 1;
+    const from = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (!from || from === to) return "That's already your home airport";
+    const taken = new Set(ws.filter((w) => w.origin === to).map((w) => w.destination));
+    const stmts = [];
+    for (const w of ws.filter((x) => x.origin === from)) {
+      if (w.destination === to || taken.has(w.destination)) {
+        stmts.push(env.DB.prepare("DELETE FROM alerts WHERE watch_id = ?").bind(w.id), env.DB.prepare("DELETE FROM watches WHERE id = ?").bind(w.id));
+      } else {
+        stmts.push(env.DB.prepare("UPDATE watches SET origin = ? WHERE id = ?").bind(to, w.id));
+        taken.add(w.destination);
+      }
+    }
+    if (stmts.length) await env.DB.batch(stmts);
+    return `Home airport is now ${CITY[to] || to}. New fares show up after the next check.`;
   }
   if (action === "airlines") {
     const picked = form.getAll("airline").map(String).filter((c) => AIRLINE_CODES.has(c));

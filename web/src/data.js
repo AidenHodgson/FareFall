@@ -6,7 +6,7 @@ export const CABIN_NAMES = { ECONOMY: "Economy", PREMIUM_ECONOMY: "Premium econo
 // [code, city, region]
 export const AIRPORTS = [
   ["ATL", "Atlanta", "us"], ["BOS", "Boston", "us"], ["CLT", "Charlotte", "us"], ["ORD", "Chicago", "us"], ["DFW", "Dallas", "us"],
-  ["DEN", "Denver", "us"], ["DTW", "Detroit", "us"], ["IAH", "Houston", "us"], ["LAS", "Las Vegas", "us"], ["LAX", "Los Angeles", "us"],
+  ["DEN", "Denver", "us"], ["RDU", "Raleigh-Durham", "us"], ["SAV", "Savannah", "us"], ["CHS", "Charleston", "us"], ["AUS", "Austin", "us"], ["DTW", "Detroit", "us"], ["IAH", "Houston", "us"], ["LAS", "Las Vegas", "us"], ["LAX", "Los Angeles", "us"],
   ["MIA", "Miami", "us"], ["MSP", "Minneapolis", "us"], ["BNA", "Nashville", "us"], ["MSY", "New Orleans", "us"], ["JFK", "New York JFK", "us"],
   ["EWR", "Newark", "us"], ["MCO", "Orlando", "us"], ["PHL", "Philadelphia", "us"], ["PHX", "Phoenix", "us"], ["SAN", "San Diego", "us"],
   ["SFO", "San Francisco", "us"], ["SEA", "Seattle", "us"], ["TPA", "Tampa", "us"], ["DCA", "Washington Reagan", "us"], ["IAD", "Washington Dulles", "us"],
@@ -81,7 +81,12 @@ export const PACKS = {
 };
 
 // Self sign-up limits
-export const SIGNUP_ORIGINS = ["ATL"];   // home airports open for sign-up right now
+// Home airports people can sign up from. Each one in use adds its own set of routes to
+// every check; past 120 routes the checker takes turns, so this can grow safely.
+export const SIGNUP_ORIGINS = [
+  "ATL", "SAV", "CHS", "CLT", "RDU", "BNA", "MCO", "TPA", "MIA", "IAD", "PHL", "JFK", "BOS",
+  "ORD", "DTW", "MSP", "DFW", "IAH", "AUS", "DEN", "PHX", "LAS", "LAX", "SFO", "SEA",
+];
 export const MAX_USERS = 200;
 export const SIGNUPS_PER_IP_PER_DAY = 3;
 export const SIGNUPS_PER_DAY = 40;

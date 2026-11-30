@@ -256,3 +256,22 @@ def test_outbox_sends_welcome_and_link(monkeypatch):
     assert sent[0][1] == "Confirm your Flightwatch account" and "https://fw.example.com/u/tk" in sent[0][3]
     assert sent[1][1] == "Your Flightwatch link"
     assert outbox.run(db) == 0  # not sent twice
+
+
+def test_routes_take_turns_when_there_are_many(monkeypatch):
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('A', 'a@x.com')")
+    for d in ("FRA", "LHR", "CDG", "DUB"):
+        db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
+    seen = set()
+
+    class Spy(FakeChecker):
+        def check(self, origin, dest, *a):
+            seen.add(dest)
+            return super().check(origin, dest, *a)
+    monkeypatch.setattr(main, "MAX_ROUTES_PER_RUN", 2)
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main, "PriceChecker", lambda: Spy(900, 768, 580))
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    main.run()
+    assert len(seen) == 2  # half the routes this run, the other half next run

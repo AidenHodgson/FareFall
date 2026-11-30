@@ -111,6 +111,14 @@ CITY = {
     "YUL": "Montreal", "YVR": "Vancouver", "YYC": "Calgary", "KIX": "Osaka", "MNL": "Manila",
     "SGN": "Ho Chi Minh City", "HAN": "Hanoi", "DEL": "Delhi", "BOM": "Mumbai", "KUL": "Kuala Lumpur",
     "PVG": "Shanghai", "DPS": "Bali", "BRU": "Brussels", "NCE": "Nice",
+    "CLT": "Charlotte", "TPA": "Tampa", "BNA": "Nashville", "RDU": "Raleigh-Durham", "IAD": "Washington",
+    "DCA": "Washington", "EWR": "Newark", "PHL": "Philadelphia", "DTW": "Detroit", "MSP": "Minneapolis",
+    "DFW": "Dallas", "IAH": "Houston", "AUS": "Austin", "PHX": "Phoenix", "SAV": "Savannah",
+    "CHS": "Charleston", "OPO": "Porto", "SVQ": "Seville", "NAP": "Naples", "DBV": "Dubrovnik",
+    "SPU": "Split", "VCE": "Venice", "PUJ": "Punta Cana", "MBJ": "Montego Bay", "NAS": "Nassau",
+    "AUA": "Aruba", "SJO": "San Jose, Costa Rica", "LIR": "Liberia, Costa Rica", "DXB": "Dubai",
+    "CPT": "Cape Town", "LIM": "Lima", "GRU": "Sao Paulo", "EZE": "Buenos Aires", "BOG": "Bogota",
+    "TLV": "Tel Aviv", "SAN": "San Diego", "CUN": "Cancun",
 }
 
 
@@ -128,6 +136,69 @@ def _money(n):
     return f"${n:,}"
 
 
+# ---------- shared look ----------
+# Matches the website: warm neutral grays, near-black buttons, green only for sales.
+INK, MUTED, LINE, SOFT, BG, CARD = "#1c1c1e", "#6b6b70", "#e4e4e0", "#f2f2ef", "#f6f6f4", "#ffffff"
+SALE, SALE_SOFT, WARN, WARN_SOFT, RED, RED_SOFT = "#2e7d5b", "#e7f1ec", "#9c6a12", "#f5eee0", "#b4432f", "#f7e8e4"
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+
+
+def site():
+    return os.environ.get("SITE_URL", "").strip().rstrip("/")
+
+
+def button(link, label, primary=True):
+    bg, fg, border = (INK, "#ffffff", INK) if primary else (CARD, INK, LINE)
+    return (f'<a href="{link}" style="display:inline-block;background:{bg};color:{fg};border:1px solid {border};'
+            f'text-decoration:none;font-weight:600;font-size:15px;padding:11px 18px;border-radius:10px;'
+            f'margin:0 6px 6px 0">{label}</a>')
+
+
+def layout(preheader, heading, sub, inner, manage_url=None, why=""):
+    """Every Flightwatch email: logo bar, heading, content, footer with links."""
+    s = site()
+    links = []
+    if manage_url:
+        links.append(f'<a href="{manage_url}" style="color:{MUTED}">Your page</a>')
+        links.append(f'<a href="{manage_url}/settings" style="color:{MUTED}">Pause or change alerts</a>')
+    if s:
+        links.append(f'<a href="{s}/deals" style="color:{MUTED}">All deals</a>')
+    return f"""<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:{BG}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{BG}"><tr><td align="center" style="padding:20px 12px 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;font-family:{FONT};color:{INK}">
+  <tr><td style="padding:4px 4px 20px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="font-size:16px;font-weight:800;color:{INK}">
+        <span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background:{INK};color:#fff;border-radius:7px;font-size:14px;margin-right:6px">&#9992;</span>Flightwatch</td>
+      {f'<td align="right" style="font-size:13px"><a href="{s}" style="color:{MUTED};text-decoration:none">{s.replace("https://", "")}</a></td>' if s else ''}
+    </tr></table>
+  </td></tr>
+  <tr><td style="padding:0 4px 18px">
+    <div style="font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.02em">{heading}</div>
+    {f'<div style="font-size:16px;line-height:1.5;color:{MUTED};margin-top:6px">{sub}</div>' if sub else ''}
+  </td></tr>
+  {inner}
+  <tr><td style="padding:18px 4px 0;font-size:13px;line-height:1.6;color:{MUTED};border-top:1px solid {LINE}">
+    {why}{'<br>' if why and links else ''}{' &nbsp;&middot;&nbsp; '.join(links)}
+  </td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def panel(content, pad="20px"):
+    return (f'<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+            f'style="background:{CARD};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:{pad};'
+            f'font-size:15px;line-height:1.55">{content}</td></tr></table></td></tr>')
+
+
+def chip(text, fg=INK, bg=SOFT):
+    return (f'<span style="display:inline-block;background:{bg};color:{fg};font-weight:700;font-size:12px;'
+            f'padding:4px 10px;border-radius:999px;margin:0 4px 4px 0;white-space:nowrap">{text}</span>')
+
+
+# ---------- sale email ----------
+
 def subject_for(deals):
     if len(deals) == 1:
         d = deals[0]
@@ -138,74 +209,76 @@ def subject_for(deals):
     return f"{len(deals)} flight sales: {names}{more}"
 
 
-def _card(d):
-    off = d.get("pct_off")
-    usual = d.get("normal")
-    rng = (f"Usually {_money(d['range_low'])} to {_money(d['range_high'])} for this trip"
-           if d.get("range_low") and d.get("range_high") else "")
-    lo, hi = d.get("price_span") or (d["price"], d["price"])
-    span_prices = f" ({_money(lo)} to {_money(hi)})" if hi > lo else ""
-    avg_html = (f"<br><span style='color:#6b6b70'>Average of all {d['avg_n']} dates checked: <b style='color:#1c1c1e'>{_money(d['avg'])}</b>"
-                + (f" &middot; this is {_money(d['avg'] - d['price'])} less" if d['avg'] > d['price'] else "") + "</span>") if d.get("avg") and d.get("avg_n", 0) > 1 else ""
-    share = d.get("window_share") or ""
-    dates = d.get("dates") or []
-    date_rows = "".join(
-        f"""<tr>
-          <td style="padding:9px 0;border-top:1px solid #efece6;font-size:14px;color:#1c1c1e">
-            <a href="{x['link']}" style="color:#1c1c1e;text-decoration:none"><b>{_nice_date(x['depart'])}</b> to {_nice_date(x['return'])}</a>
-            <div style="font-size:12px;color:#6b6b70">{x.get('flight') or ''}</div></td>
-          <td align="right" style="padding:9px 0;border-top:1px solid #efece6;white-space:nowrap">
-            <a href="{x['link']}" style="color:#2e7d5b;font-weight:700;text-decoration:none;font-size:15px">{_money(x['price'])} &rsaquo;</a></td>
-        </tr>""" for x in dates)
-    dates_html = (f"""<tr><td colspan="2" style="padding:12px 20px 0">
-      <div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b70;margin-bottom:2px">
-        {'All sale dates' if len(dates) > 1 else 'Sale date'} &middot; tap one to open it</div>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{date_rows}</table>
-    </td></tr>""" if dates else "")
+def _card(d, i):
+    s = site()
+    usual, off = d.get("normal"), d.get("pct_off")
     tr = d.get("trend") or {}
-    tone = {"good": ("#2e7d5b", "#e7f1ec"), "rising": ("#b42318", "#fdecea"), "wait": ("#9a6700", "#fbf1d9")}.get(
-        tr.get("tone"), ("#1c1c1e", "#efefec"))
-    trend_html = (f"<div style='margin-top:10px;padding:10px 12px;border-radius:10px;background:{tone[1]};font-size:14px'>"
-                  f"<b style='color:{tone[0]}'>{tr['label']}.</b> <span style='color:#1c1c1e'>{tr['detail']}</span></div>") if tr else ""
-    other = ("<div style='margin-top:6px;font-size:13px;color:#9a6700'>Your airline doesn't fly this "
-             "route on these dates, so this is the best other option.</div>") if d.get("other_airline") else ""
-    return f"""
-<tr><td style="padding:0 0 16px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #e4e4e0;border-radius:14px">
-    <tr><td style="padding:18px 20px 6px">
-      <div style="font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b70">{city(d['origin'])} to</div>
-      <div style="font-size:24px;font-weight:700;color:#1c1c1e;line-height:1.2">{city(d['destination'])}</div>
-    </td>
-    <td align="right" style="padding:18px 20px 6px;white-space:nowrap">
-      <div style="font-size:28px;font-weight:800;color:#2e7d5b;line-height:1">{_money(d['price'])}</div>
-      {f'<div style="font-size:14px;color:#6b6b70;text-decoration:line-through">{_money(usual)}</div>' if usual else ''}
-    </td></tr>
-    <tr><td colspan="2" style="padding:4px 20px 0">
-      {f'<span style="display:inline-block;background:#e7f1ec;color:#2e7d5b;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px">{off}% off usual</span>' if off else ''}
-      {f'<span style="display:inline-block;background:#efefec;color:#1c1c1e;font-size:13px;padding:4px 10px;border-radius:999px;margin-left:4px">Save {_money(usual - d["price"])}</span>' if usual else ''}
-    </td></tr>
-    <tr><td colspan="2" style="padding:14px 20px 4px;font-size:15px;color:#1c1c1e;line-height:1.55">
-      <b>{d.get('flight') or 'Round trip'}</b>, round trip, {d.get('nights', '')} nights<br>
-      <b>On sale:</b> {d.get('window') or 'this date'}<br>
-      {f'<span style="color:#6b6b70">Sale fares on {share}{span_prices}</span>' if share else ''}
-      {f'<br><span style="color:#6b6b70">{rng}</span>' if rng else ''}
-      {avg_html}
-      {other}
-      {trend_html}
-    </td></tr>
-    {dates_html}
-    <tr><td colspan="2" style="padding:14px 20px 20px">
-      <a href="{d['link']}" style="display:inline-block;background:#1c1c1e;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 18px;border-radius:10px">Open the cheapest on Google Flights</a>
-    </td></tr>
-  </table>
-</td></tr>"""
+    tone = {"good": (SALE, SALE_SOFT), "rising": (RED, RED_SOFT), "wait": (WARN, WARN_SOFT)}.get(tr.get("tone"), (INK, SOFT))
+    chips = (chip(f"{off}% off usual", SALE, SALE_SOFT) if off else "") + \
+            (chip(f"Save {_money(usual - d['price'])}") if usual and usual > d["price"] else "") + \
+            (chip(tr["label"], tone[0], tone[1]) if tr else "")
+    lo, hi = d.get("price_span") or (d["price"], d["price"])
+    facts = [
+        f"<b>{d.get('flight') or 'Round trip'}</b>, {d.get('nights', '')} nights",
+        f"<b>On sale:</b> {d.get('window') or 'this date'}",
+    ]
+    if d.get("window_share"):
+        facts.append(f"<span style='color:{MUTED}'>Sale fares on {d['window_share']}" + (f" ({_money(lo)} to {_money(hi)})" if hi > lo else "") + "</span>")
+    if d.get("avg") and d.get("avg_n", 0) > 1:
+        facts.append(f"<span style='color:{MUTED}'>Average of all {d['avg_n']} dates checked: <b style='color:{INK}'>{_money(d['avg'])}</b>"
+                     + (f", so this is {_money(d['avg'] - d['price'])} less" if d['avg'] > d['price'] else "") + "</span>")
+    if d.get("range_low") and d.get("range_high"):
+        facts.append(f"<span style='color:{MUTED}'>Usually {_money(d['range_low'])} to {_money(d['range_high'])} for this trip</span>")
+    if d.get("other_airline"):
+        facts.append(f"<span style='color:{WARN}'>Your airlines don't fly this route on these dates, so this is the best other option.</span>")
+    trend = (f"<div style='margin-top:12px;padding:10px 12px;border-radius:10px;background:{tone[1]};font-size:14px'>"
+             f"<b style='color:{tone[0]}'>{tr['label']}.</b> {tr['detail']}</div>") if tr else ""
+    dates = d.get("dates") or []
+    rows = "".join(
+        f"""<tr><td style="padding:9px 0;border-top:1px solid {LINE};font-size:14px">
+              <a href="{x['link']}" style="color:{INK};text-decoration:none"><b>{_nice_date(x['depart'])}</b> to {_nice_date(x['return'])}</a>
+              <div style="font-size:12px;color:{MUTED}">{x.get('flight') or ''}</div></td>
+            <td align="right" style="padding:9px 0;border-top:1px solid {LINE};white-space:nowrap">
+              <a href="{x['link']}" style="color:{SALE};font-weight:800;text-decoration:none;font-size:15px">{_money(x['price'])} &rsaquo;</a></td></tr>"""
+        for x in dates)
+    dates_html = (f"""<div style="margin-top:16px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:{MUTED}">
+        {'All sale dates' if len(dates) > 1 else 'Sale date'}, tap one to open it</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>""" if dates else "")
+    route = f"{s}/r/{d['origin']}-{d['destination']}" if s else None
+    content = f"""<a name="deal{i}"></a>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="top"><div style="font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:{MUTED}">{city(d['origin'])} to</div>
+          <div style="font-size:24px;font-weight:800;line-height:1.15">{city(d['destination'])}</div></td>
+        <td valign="top" align="right" style="white-space:nowrap"><div style="font-size:30px;font-weight:850;color:{SALE};line-height:1">{_money(d['price'])}</div>
+          {f'<div style="font-size:14px;color:{MUTED};text-decoration:line-through;margin-top:2px">{_money(usual)}</div>' if usual else ''}</td>
+      </tr></table>
+      <div style="margin-top:10px">{chips}</div>
+      <div style="margin-top:8px">{'<br>'.join(facts)}</div>
+      {trend}{dates_html}
+      <div style="margin-top:16px">{button(d['link'], 'Open the cheapest on Google Flights')}{button(route, 'Price history', False) if route else ''}</div>"""
+    return panel(content)
 
 
 def render(name, deals, manage_url=None):
     """deals: dicts from main.evaluate_watch."""
     deals = sorted(deals, key=lambda d: -(d.get("pct_off") or 0))
     subject = subject_for(deals)
-
+    top = deals[0]
+    pre = f"{city(top['destination'])} for {_money(top['price'])}" + (f", {top['pct_off']}% off" if top.get("pct_off") else "") + \
+          (f", plus {len(deals) - 1} more" if len(deals) > 1 else "")
+    summary = ""
+    if len(deals) > 1:
+        items = "".join(
+            f"""<tr><td style="padding:8px 0;border-top:1px solid {LINE}"><a href="#deal{i}" style="color:{INK};text-decoration:none"><b>{city(d['destination'])}</b></a></td>
+                <td align="right" style="padding:8px 0;border-top:1px solid {LINE};white-space:nowrap"><b style="color:{SALE}">{_money(d['price'])}</b>
+                {f'<span style="color:{MUTED};font-size:13px"> &middot; {d["pct_off"]}% off</span>' if d.get('pct_off') else ''}</td></tr>"""
+            for i, d in enumerate(deals))
+        summary = panel(f'<div style="font-weight:700;margin-bottom:4px">{len(deals)} sales</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{items}</table>', "14px 20px")
+    inner = summary + "".join(_card(d, i) for i, d in enumerate(deals))
+    html = layout(pre, f"Hi {name}, there's a sale." if len(deals) == 1 else f"Hi {name}, {len(deals)} of your routes are on sale.",
+                  "Sale prices can disappear within hours, so check soon. You book directly with the airline.",
+                  inner, manage_url,
+                  "You get these only for big sales: below the usual range, well under the typical price, and $150+ saved.")
     lines = []
     for d in deals:
         off = f", {d['pct_off']}% off (usually {_money(d['normal'])})" if d.get("pct_off") else ""
@@ -217,101 +290,54 @@ def render(name, deals, manage_url=None):
             f"  On sale: {d.get('window') or 'this date'} ({d.get('window_share', '')})\n"
             + (f"  {d['trend']['label']}: {d['trend']['detail']}\n" if d.get('trend') else "")
             + "".join(f"  - {_nice_date(x['depart'])} to {_nice_date(x['return'])}: {_money(x['price'])}  {x['link']}\n"
-                      for x in (d.get('dates') or [{'depart': d['depart'], 'return': d['return'], 'price': d['price'], 'link': d['link']}]))
-        )
-    manage_text = f"\n\nChange your routes or pause alerts: {manage_url}" if manage_url else ""
-    text = (f"Hi {name},\n\n" + "\n\n".join(lines)
-            + "\n\nSale prices can disappear within hours, so check soon. Book directly with the airline when you can."
-            + manage_text)
-
-    intro = ("A fare on one of your routes just dropped well below normal."
-             if len(deals) == 1 else f"{len(deals)} of your routes just dropped well below normal.")
-    manage = (f'<a href="{manage_url}" style="color:#6b6b70">Manage your routes</a> &middot; ' if manage_url else "")
-    html = f"""<!doctype html><html><body style="margin:0;background:#f6f6f4">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f4">
-<tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
-  <tr><td style="padding:0 4px 18px">
-    <div style="font-size:15px;font-weight:700;color:#1c1c1e">&#9992;&#65039; Flightwatch</div>
-    <div style="font-size:22px;font-weight:700;color:#1c1c1e;margin-top:14px">Hi {name}, there's a sale.</div>
-    <div style="font-size:15px;color:#6b6b70;margin-top:4px">{intro}</div>
-  </td></tr>
-  {''.join(_card(d) for d in deals)}
-  <tr><td style="padding:4px 4px 0;font-size:13px;color:#6b6b70;line-height:1.5">
-    Sale prices can disappear within hours, so check soon. "Usual" is Google's typical price for the same trip.
-    Book directly with the airline when you can.<br><br>
-    {manage}You only get these for big sales: below the usual range and well under the typical price.
-  </td></tr>
-</table></td></tr></table></body></html>"""
+                      for x in (d.get('dates') or [{'depart': d['depart'], 'return': d['return'], 'price': d['price'], 'link': d['link']}])))
+    text = (f"Hi {name},\n\n" + "\n".join(lines)
+            + "\nSale prices can disappear within hours, so check soon. Book directly with the airline when you can."
+            + (f"\n\nYour page: {manage_url}" if manage_url else ""))
     return subject, html, text
 
+
+# ---------- other emails ----------
 
 def render_setup(name, routes, manage_url=None):
-    """The test email: confirms alerts work, lists no fares."""
+    """Test email: confirms email works, no fares."""
     subject = "Flightwatch is set up"
-    manage_text = f"\n\nChange your routes or pause alerts: {manage_url}" if manage_url else ""
-    text = (
-        f"Hi {name},\n\nYou're watching {routes} route{'s' if routes != 1 else ''}. "
-        "Flightwatch checks them every few hours and only emails you when a fare is on sale, "
-        "meaning well below what that route normally costs. It needs a few days of prices "
-        "to learn what normal is, so the first alerts can take a few days."
-        + manage_text
-    )
-    button = (
-        f"<p><a href='{manage_url}' style='display:inline-block;padding:10px 16px;background:#111;"
-        f"color:#fff;border-radius:8px;text-decoration:none'>Manage your routes</a></p>"
-        if manage_url else ""
-    )
-    html = (
-        f"<p>Hi {name},</p><p>You're watching {routes} route{'s' if routes != 1 else ''}. "
-        "Flightwatch checks them every few hours and only emails you when a fare is on sale, "
-        "meaning well below what that route normally costs.</p>"
-        "<p style='color:#666'>It needs a few days of prices to learn what normal is, "
-        "so the first alerts can take a few days.</p>" + button
-    )
+    inner = panel(f"You're watching <b>{routes} route{'s' if routes != 1 else ''}</b>. Flightwatch checks them every few hours "
+                  "and only emails you when a fare is truly on sale. It's normal for days or weeks to pass between sales."
+                  + (f"<div style='margin-top:14px'>{button(manage_url, 'Open your page')}</div>" if manage_url else ""))
+    html = layout("Email is working.", "Email is working.", f"Hi {name}, this is a quick test from Flightwatch.", inner, manage_url)
+    text = f"Hi {name},\n\nEmail is working. You're watching {routes} routes." + (f"\n\nYour page: {manage_url}" if manage_url else "")
     return subject, html, text
 
 
-def _shell(title, inner):
-    return f"""<!doctype html><html><body style="margin:0;background:#f6f6f4">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1c1c1e">
-<tr><td style="padding:0 4px 16px"><div style="font-size:15px;font-weight:700">&#9992;&#65039; Flightwatch</div>
-<div style="font-size:22px;font-weight:700;margin-top:14px">{title}</div></td></tr>
-<tr><td style="background:#fff;border:1px solid #e4e4e0;border-radius:14px;padding:20px;font-size:15px;line-height:1.55">{inner}</td></tr>
-</table></td></tr></table></body></html>"""
-
-
-def _button(link, label):
-    return (f'<a href="{link}" style="display:inline-block;background:#1c1c1e;color:#fff;text-decoration:none;'
-            f'font-weight:700;font-size:16px;padding:13px 20px;border-radius:10px">{label}</a>')
-
-
-def render_welcome(name, link, routes, origin, site=""):
+def render_welcome(name, link, routes, origin, site_url=""):
     """Sent after someone signs up. Opening the link confirms the account."""
     subject = "Confirm your Flightwatch account"
+    steps = "".join(
+        f"<tr><td valign='top' style='padding:8px 12px 8px 0'><span style='display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;"
+        f"border-radius:999px;background:{INK};color:#fff;font-size:13px;font-weight:700'>{n}</span></td>"
+        f"<td style='padding:8px 0;font-size:15px'><b>{t}</b><br><span style='color:{MUTED}'>{d}</span></td></tr>"
+        for n, t, d in [
+            (1, "Confirm", "Tap the button above. Your alerts turn on right away."),
+            (2, "Make it yours", f"You start with {routes} routes from {city(origin)}. Remove some, add your own, pick airlines or go nonstop only."),
+            (3, "Wait for a real sale", "We only email for big drops: below the usual range, 30%+ off and $150+ saved."),
+        ])
+    inner = panel(f"{button(link, 'Confirm and open my page')}"
+                  f"<div style='color:{MUTED};font-size:14px;margin-top:6px'>That link is also your login, so keep this email and don't share it.</div>"
+                  f"<table role='presentation' cellpadding='0' cellspacing='0' style='margin-top:14px'>{steps}</table>")
+    html = layout("Tap to turn on your flight sale alerts.", f"Welcome, {name}.", "One tap and your free flight sale alerts are on.",
+                  inner, None, "Didn't sign up? Just ignore this. Unconfirmed accounts are deleted after a week.")
     text = (f"Hi {name},\n\nThanks for signing up for Flightwatch, free alerts for big flight sales.\n\n"
-            f"Open this link to turn on your alerts. It's also your login, so keep it (and don't share it):\n{link}\n\n"
-            f"You start with {routes} routes from {city(origin)}. Flightwatch checks Google Flights several times a day "
-            "and only emails you when a fare is below its usual range, at least 30% under the typical price, and saves at least $150.\n\n"
-            "On your page you can remove routes, add your own, pick airlines, go nonstop only, and turn on a twice-a-week check-in email.\n\n"
-            "Didn't sign up? Ignore this and the account is deleted in a week.")
-    inner = (f"<p style='margin-top:0'>Hi {name}, thanks for signing up. Tap below to turn on your alerts.</p>"
-             f"<p>{_button(link, 'Confirm and open my page')}</p>"
-             "<p style='color:#6b6b70;font-size:14px'>That link is also your login, so save this email and don't share it.</p>"
-             "<hr style='border:0;border-top:1px solid #eee;margin:18px 0'>"
-             f"<p><b>What happens next</b><br>You start with {routes} routes from {city(origin)}. Flightwatch checks Google Flights "
-             "several times a day and only emails you for big sales: below the usual range, at least 30% under the typical price, "
-             "and at least $150 saved. Each email shows when the sale runs and links every sale date.</p>"
-             "<p><b>Make it yours</b><br>Remove routes, add your own, pick your airlines, go nonstop only, or turn on the "
-             "Sunday and Wednesday check-in email.</p>"
-             "<p style='color:#6b6b70;font-size:13px;margin-bottom:0'>Didn't sign up? Just ignore this. Unconfirmed accounts are deleted after a week.</p>")
-    return subject, _shell("You're almost set", inner), text
+            f"Open this link to turn on your alerts. It's also your login, so keep it and don't share it:\n{link}\n\n"
+            f"You start with {routes} routes from {city(origin)}. We only email you for big sales: below the usual range, "
+            "30%+ off and $150+ saved.\n\nDidn't sign up? Ignore this and the account is deleted in a week.")
+    return subject, html, text
 
 
 def render_link(name, link):
     subject = "Your Flightwatch link"
+    inner = panel(f"{button(link, 'Open my page')}<div style='color:{MUTED};font-size:14px;margin-top:6px'>"
+                  "It's your login, so don't share it. Didn't ask for this? You can ignore it.</div>")
+    html = layout("Here's the link to your Flightwatch page.", "Here's your link.", f"Hi {name}, tap below to open your Flightwatch page.", inner)
     text = f"Hi {name},\n\nHere's your Flightwatch page. It's your login, so don't share it:\n{link}\n\nDidn't ask for this? You can ignore it."
-    inner = (f"<p style='margin-top:0'>Hi {name}, here's the link to your Flightwatch page.</p><p>{_button(link, 'Open my page')}</p>"
-             "<p style='color:#6b6b70;font-size:13px;margin-bottom:0'>It's your login, so don't share it. Didn't ask for this? You can ignore it.</p>")
-    return subject, _shell("Your link", inner), text
+    return subject, html, text

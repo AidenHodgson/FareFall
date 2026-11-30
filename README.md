@@ -108,6 +108,7 @@ Everything public is free to browse with no account:
 - **`/fares`** the best current fare on every route, with region and airline filters.
 - **`/r/ATL-DUB`** one route: best deal, book-or-wait call, Google's 60-day price chart, the average of all dates checked, and every date with its own Google Flights link.
 - **`/how`** how it works and FAQ.
+- **`/signin`** no passwords: enter your email and get your sign-in link. Opening it once remembers you on that device.
 
 With an account (your private link is your login, and the site remembers you on that device):
 
@@ -120,7 +121,9 @@ People can join from the home page with a first name and email. They start with 
 
 The website can't send email itself, so it queues the email and starts the **Send emails** workflow right away through a GitHub token stored as the Worker secret `GITHUB_TOKEN` (a fine-grained token limited to this repo with Actions: read and write). Every price check also empties the queue as a backup.
 
-Limits: home airports in `SIGNUP_ORIGINS`, 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
+Home airports: the 25 in `SIGNUP_ORIGINS` (web/src/data.js), changeable later in settings, which moves all your routes. Each home airport in use adds its own routes to every check; past 120 unique routes, a check covers them in turns so runs stay around half an hour.
+
+Limits: 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
 
 ## On-time checks
 
@@ -144,6 +147,10 @@ For each route: the sale price next to the usual price, percent off and dollars 
 ## Check-in email
 
 People with it turned on (a toggle on their settings page) get a short email Sunday and Wednesday at 10 AM New York time: how many checks ran, any sales that went out, and the three fares that came closest to a sale. If no checks ran at all, the subject says so, so a broken setup never goes unnoticed. To send one right away: **Actions > Check-in email > Run workflow** with "Send now" ticked, or `python -m flightwatch.digest --force`.
+
+## Test emails
+
+The admin page has **Send me test emails**, which sends one of every email (sale, multi-sale, check-in, welcome, sign-in link, setup) built from today's real prices. They go only to `ADMIN_EMAIL`, or the first account if that isn't set, with subjects starting with [Test]. The **Check flights** workflow's test box also emails only the admin. Locally: `python -m flightwatch.preview`.
 
 ## If email stops working
 
