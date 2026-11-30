@@ -140,6 +140,12 @@ def run(test=False, dry_run=False):
     for w in watches:
         groups.setdefault(route_key(w), []).append(w)
 
+    # Recent alerts for everyone in one call, to avoid a database call per route per person
+    recent_alerts = {}
+    for a in db.query("SELECT watch_id, price FROM alerts WHERE sent_at >= datetime('now', ?)",
+                      [f"-{deals.REALERT_DAYS} days"]):
+        recent_alerts.setdefault(a["watch_id"], []).append(a["price"])
+
     per_user = {}  # email -> {"name", "deals", "token", "basecamp", "sent"}
     for (origin, dest, cabin, nights), ws in groups.items():
         months = max(w["months_ahead"] for w in ws)
@@ -147,7 +153,7 @@ def run(test=False, dry_run=False):
         normal = deals.baseline(history, days_seen)
 
         # One search per departure date, shared by everyone watching this route
-        results = []
+        results, rows = [], []
         for depart in sample_departures(months, every_days=every):
             r = checker.check(origin, dest, cabin, depart, nights)
             if r is None:
@@ -159,15 +165,19 @@ def run(test=False, dry_run=False):
             for o in opts:  # cheapest fare that includes each airline
                 for a in set(o["airlines"]):
                     per_airline[a] = min(per_airline.get(a, o["price"]), o["price"])
+            rows.append([origin, dest, cabin, depart.isoformat(), ret.isoformat(), r["price"],
+                         r.get("typical"), r.get("range_low"), r.get("range_high"),
+                         ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
+                         opts[0]["stops"] if opts else None,
+                         json.dumps(per_airline, separators=(",", ":")) if per_airline else None])
+        # One database call per route instead of one per fare (Cloudflare limits API calls)
+        for i in range(0, len(rows), 8):  # D1 allows 100 bound values per statement
+            chunk = rows[i:i + 8]
             db.execute(
                 """INSERT INTO prices (origin, destination, cabin, depart_date, return_date, price,
                                        typical, range_low, range_high, airline, stops, airline_prices)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                [origin, dest, cabin, depart.isoformat(), ret.isoformat(), r["price"],
-                 r.get("typical"), r.get("range_low"), r.get("range_high"),
-                 ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
-                 opts[0]["stops"] if opts else None,
-                 json.dumps(per_airline, separators=(",", ":")) if per_airline else None],
+                   VALUES """ + ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(chunk)),
+                [v for row in chunk for v in row],
             )
         log.info("%s-%s %s %sn: %d prices, own normal=%s", origin, dest, cabin, nights, len(results), normal)
         if not results:
@@ -177,10 +187,7 @@ def run(test=False, dry_run=False):
             deal = evaluate_watch(w, results, normal)
             if deal is None:
                 continue
-            recent = [r["price"] for r in db.query(
-                "SELECT price FROM alerts WHERE watch_id=? AND sent_at >= datetime('now', ?)",
-                [w["id"], f"-{deals.REALERT_DAYS} days"],
-            )]
+            recent = recent_alerts.get(w["id"], [])
             if not deals.should_alert(deal["price"], recent):
                 continue
             entry = per_user.setdefault(w["user_email"], {

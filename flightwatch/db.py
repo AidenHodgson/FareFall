@@ -1,5 +1,6 @@
 """Tiny client for Cloudflare D1's HTTP query API."""
 import os
+import time
 
 import httpx
 
@@ -19,13 +20,23 @@ class D1:
         )
 
     def query(self, sql, params=None):
-        """Run one statement and return its rows as dicts."""
+        """Run one statement and return its rows as dicts.
+        Waits and retries if Cloudflare says we're going too fast."""
         body = {"sql": sql, "params": [p for p in (params or [])]}
-        r = self.http.post(self.url, json=body)
-        data = r.json()
-        if not data.get("success"):
-            raise RuntimeError(f"D1 query failed: {data.get('errors')} for: {sql}")
-        return data["result"][0].get("results", [])
+        for attempt in range(6):
+            r = self.http.post(self.url, json=body)
+            try:
+                data = r.json()
+            except ValueError:
+                data = {"success": False, "errors": [{"code": r.status_code, "message": r.text[:200]}]}
+            if data.get("success"):
+                return data["result"][0].get("results", [])
+            errors = data.get("errors") or []
+            throttled = r.status_code == 429 or any(e.get("code") in (971, 10429) for e in errors)
+            if throttled and attempt < 5:
+                time.sleep(15 * (attempt + 1))
+                continue
+            raise RuntimeError(f"D1 query failed: {errors} for: {sql[:200]}")
 
     def execute(self, sql, params=None):
         self.query(sql, params)
