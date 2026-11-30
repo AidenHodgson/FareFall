@@ -433,7 +433,9 @@ def run_extras(db, checker, watches, slot, site):
     from .data import region_of
     errors = []
     homes = {w["origin"] for w in watches}
-    for name, job in [("weekends", lambda: extras.run_weekends(db, checker, homes, slot))]:
+    from . import finder
+    for name, job in [("weekends", lambda: extras.run_weekends(db, checker, homes, slot)),
+                      ("finder", lambda: finder.run(db, checker, limit=10))]:
         try:
             job()
         except Exception as e:

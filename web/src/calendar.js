@@ -204,7 +204,7 @@ export async function breakPage(env, url, me, schoolKey, breakKey) {
     }).join("")}</div>` : `<div class="card empty muted">No fares that fit this break yet. People who set ${esc(s.name)} as their school in Settings get these dates checked on their routes, so this fills in as they do.</div>`}
     <div class="card" style="margin-top:18px"><b>Only hear about trips that fit your breaks</b>
       <p class="muted small" style="margin:6px 0 12px">Pick your school in Settings and turn on "Only during my breaks". Seatdip checks the first day of each break on your routes.</p>
-      ${me ? `<a class="btn" href="/u/${me.token}/settings#school">Open settings</a>` : `<a class="btn" href="/#signup">Get free alerts</a>`}</div>
+      ${me ? `<a class="btn" href="/u/${me.token}/settings#school">Open settings</a>` : `<a class="btn" href="/start">Get free alerts</a>`}</div>
     <p class="muted small">Dates from <a href="${esc(s.source)}" rel="noopener">${esc(s.full)}'s calendar</a>. Check it before you book.</p>`;
   return page(`${s.name} ${b.name.toLowerCase()} flights: Seatdip`, body, { me, active: "calendar",
     description: `Cheap round trips from ${CITY[origin] || origin} that fit ${s.name}'s ${b.name.toLowerCase()}, ${b.start} to ${b.end}.` });

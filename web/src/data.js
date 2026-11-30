@@ -35,6 +35,8 @@ export const AIRPORTS = [
   ["BKK", "Bangkok", "asia"], ["SIN", "Singapore", "asia"], ["KUL", "Kuala Lumpur", "asia"], ["DPS", "Bali", "asia"], ["DEL", "Delhi", "asia"],
   ["BOM", "Mumbai", "asia"], ["SYD", "Sydney", "oceania"], ["AKL", "Auckland", "oceania"],
 ];
+import PLACES_DATA from "../../data/places.json";
+AIRPORTS.push(...PLACES_DATA.extra_airports);
 export const CITY = Object.fromEntries(AIRPORTS.map(([c, n]) => [c, n]));
 export const REGION_OF = Object.fromEntries(AIRPORTS.map(([c, , r]) => [c, r]));
 export const REGIONS = [

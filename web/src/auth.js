@@ -85,7 +85,7 @@ export function signinPage(url, me) {
           <button class="ghost">Email me my sign-in link</button>
         </form></details>
       <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
-        <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
+        <div style="margin-top:10px"><a class="btn" href="/start">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
   return page("Sign in: Seatdip", body, { me, active: "signin" });
 }

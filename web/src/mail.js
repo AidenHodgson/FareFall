@@ -109,3 +109,18 @@ export function linkEmail(name, link) {
     text: `Hi ${name},\n\nHere's your Seatdip page. It's your login, so don't share it:\n${link}\n\nDidn't ask for this? You can ignore it.`,
   };
 }
+
+export function welcomeEmail(name, link, routes, origin) {
+  return {
+    subject: "Confirm your Seatdip account",
+    html: shell("Tap to turn on your Seatdip alerts.", `Welcome, ${name}.`,
+      `<p style="margin:0 0 16px">Tap below to confirm your email and turn on your alerts. Seatdip is already watching ${routes} routes from ${origin} for you.</p>
+       <a href="${link}" style="display:inline-block;background:#1c1c1e;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">Turn on my alerts</a>
+       <p style="margin:18px 0 0"><b>What happens next</b></p>
+       <ul style="padding-left:18px;margin:6px 0 0;color:#3a3a3e">
+         <li>Seatdip checks your routes every hour.</li>
+         <li>You only get an email for a real sale: at least 30% and $150 under the usual price.</li>
+         <li>Your link is your login, so keep this email. You can also sign in with a code any time.</li></ul>`),
+    text: `Welcome, ${name}.\n\nConfirm your email and turn on your alerts:\n${link}\n\nSeatdip is already watching ${routes} routes from ${origin}. You only get an email for a real sale. Your link is your login, so keep this email.`,
+  };
+}

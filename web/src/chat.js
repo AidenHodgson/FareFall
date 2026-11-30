@@ -24,7 +24,7 @@ export function chatPage(env, me) {
   if (!me) {
     return page("Ask Seatdip", `<h1>Ask Seatdip</h1><p class="lede">Ask things like "somewhere warm in March under $400" or "watch Lisbon and Porto for me, Delta only."</p>
       <div class="card"><b>Sign in to use it</b><p class="muted small" style="margin:6px 0 12px">It's free. Signing in lets it change your routes when you ask.</p>
-      <a class="btn" href="/signin">Sign in</a> <a class="btn ghost" href="/#signup">Sign up free</a></div>`, { me, active: "chat" });
+      <a class="btn" href="/signin">Sign in</a> <a class="btn ghost" href="/start">Sign up free</a></div>`, { me, active: "chat" });
   }
   const body = `
     <h1>Ask Seatdip</h1>

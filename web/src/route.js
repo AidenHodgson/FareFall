@@ -96,7 +96,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     ${me ? "" : `<div class="card" style="margin-top:22px;text-align:center">
       <b>Want an email when this route goes on sale?</b>
       <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales. No account needed to browse.</p>
-      <a class="btn" href="/#signup">Get free alerts</a>
+      <a class="btn" href="/start">Get free alerts</a>
     </div>`}
     <p class="muted small" style="margin-top:18px"><a href="/from/${origin}">More from ${esc(from)}</a> &middot; <a href="/to/${dest}">More to ${esc(to)}</a> &middot; <a href="/calendar?from=${origin}">Calendar</a></p>
     ${SHARE_SCRIPT}`;

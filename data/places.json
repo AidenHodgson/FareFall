@@ -1,0 +1,778 @@
+{
+ "_note": "Trip finder catalog: vibes per destination and coordinates for weather. Shared by the site and the checker.",
+ "vibes": {
+  "beach": "Beach and sun",
+  "mountains": "Mountains and outdoors",
+  "city": "Big city",
+  "culture": "History, food and culture",
+  "nightlife": "Nightlife",
+  "snow": "Snow and skiing"
+ },
+ "extra_airports": [
+  [
+   "SLC",
+   "Salt Lake City",
+   "us"
+  ],
+  [
+   "BZN",
+   "Bozeman",
+   "us"
+  ],
+  [
+   "JAC",
+   "Jackson Hole",
+   "us"
+  ],
+  [
+   "EGE",
+   "Vail",
+   "us"
+  ],
+  [
+   "RNO",
+   "Reno and Tahoe",
+   "us"
+  ],
+  [
+   "GVA",
+   "Geneva",
+   "europe"
+  ],
+  [
+   "INN",
+   "Innsbruck",
+   "europe"
+  ]
+ ],
+ "places": {
+  "CUN": {
+   "vibes": [
+    "beach",
+    "nightlife"
+   ],
+   "lat": 21.04,
+   "lon": -86.87
+  },
+  "SJU": {
+   "vibes": [
+    "beach",
+    "culture"
+   ],
+   "lat": 18.44,
+   "lon": -66.0
+  },
+  "PUJ": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 18.57,
+   "lon": -68.36
+  },
+  "MBJ": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 18.5,
+   "lon": -77.91
+  },
+  "NAS": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 25.04,
+   "lon": -77.47
+  },
+  "AUA": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 12.5,
+   "lon": -70.02
+  },
+  "SJO": {
+   "vibes": [
+    "mountains",
+    "beach"
+   ],
+   "lat": 9.99,
+   "lon": -84.2
+  },
+  "LIR": {
+   "vibes": [
+    "beach",
+    "mountains"
+   ],
+   "lat": 10.59,
+   "lon": -85.54
+  },
+  "HNL": {
+   "vibes": [
+    "beach",
+    "city"
+   ],
+   "lat": 21.32,
+   "lon": -157.92
+  },
+  "OGG": {
+   "vibes": [
+    "beach",
+    "mountains"
+   ],
+   "lat": 20.9,
+   "lon": -156.43
+  },
+  "MIA": {
+   "vibes": [
+    "beach",
+    "nightlife",
+    "city"
+   ],
+   "lat": 25.79,
+   "lon": -80.29
+  },
+  "TPA": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 27.98,
+   "lon": -82.53
+  },
+  "FLL": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 26.07,
+   "lon": -80.15
+  },
+  "SAN": {
+   "vibes": [
+    "beach",
+    "city"
+   ],
+   "lat": 32.73,
+   "lon": -117.19
+  },
+  "LAX": {
+   "vibes": [
+    "city",
+    "beach",
+    "nightlife"
+   ],
+   "lat": 33.94,
+   "lon": -118.41
+  },
+  "LAS": {
+   "vibes": [
+    "nightlife"
+   ],
+   "lat": 36.08,
+   "lon": -115.15
+  },
+  "MSY": {
+   "vibes": [
+    "nightlife",
+    "culture"
+   ],
+   "lat": 29.99,
+   "lon": -90.26
+  },
+  "JFK": {
+   "vibes": [
+    "city",
+    "culture",
+    "nightlife"
+   ],
+   "lat": 40.64,
+   "lon": -73.78
+  },
+  "BOS": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 42.36,
+   "lon": -71.01
+  },
+  "CHS": {
+   "vibes": [
+    "culture",
+    "beach"
+   ],
+   "lat": 32.9,
+   "lon": -80.04
+  },
+  "SAV": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 32.13,
+   "lon": -81.2
+  },
+  "AUS": {
+   "vibes": [
+    "nightlife",
+    "city"
+   ],
+   "lat": 30.19,
+   "lon": -97.67
+  },
+  "SFO": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 37.62,
+   "lon": -122.38
+  },
+  "SEA": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": 47.45,
+   "lon": -122.31
+  },
+  "PDX": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": 45.59,
+   "lon": -122.6
+  },
+  "DEN": {
+   "vibes": [
+    "mountains",
+    "snow",
+    "city"
+   ],
+   "lat": 39.86,
+   "lon": -104.67
+  },
+  "SLC": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 40.79,
+   "lon": -111.98
+  },
+  "BZN": {
+   "vibes": [
+    "mountains",
+    "snow"
+   ],
+   "lat": 45.78,
+   "lon": -111.15
+  },
+  "JAC": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 43.61,
+   "lon": -110.74
+  },
+  "EGE": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 39.64,
+   "lon": -106.92
+  },
+  "RNO": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 39.5,
+   "lon": -119.77
+  },
+  "ANC": {
+   "vibes": [
+    "mountains"
+   ],
+   "lat": 61.17,
+   "lon": -149.99
+  },
+  "PHX": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": 33.43,
+   "lon": -112.01
+  },
+  "LHR": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 51.47,
+   "lon": -0.45
+  },
+  "CDG": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 49.01,
+   "lon": 2.55
+  },
+  "FCO": {
+   "vibes": [
+    "culture",
+    "city"
+   ],
+   "lat": 41.8,
+   "lon": 12.25
+  },
+  "BCN": {
+   "vibes": [
+    "beach",
+    "city",
+    "nightlife"
+   ],
+   "lat": 41.3,
+   "lon": 2.08
+  },
+  "MAD": {
+   "vibes": [
+    "city",
+    "culture",
+    "nightlife"
+   ],
+   "lat": 40.47,
+   "lon": -3.57
+  },
+  "LIS": {
+   "vibes": [
+    "city",
+    "beach",
+    "culture"
+   ],
+   "lat": 38.77,
+   "lon": -9.13
+  },
+  "ATH": {
+   "vibes": [
+    "culture",
+    "beach"
+   ],
+   "lat": 37.94,
+   "lon": 23.94
+  },
+  "IST": {
+   "vibes": [
+    "culture",
+    "city"
+   ],
+   "lat": 41.26,
+   "lon": 28.74
+  },
+  "AMS": {
+   "vibes": [
+    "city",
+    "nightlife",
+    "culture"
+   ],
+   "lat": 52.31,
+   "lon": 4.76
+  },
+  "BER": {
+   "vibes": [
+    "nightlife",
+    "city",
+    "culture"
+   ],
+   "lat": 52.37,
+   "lon": 13.5
+  },
+  "PRG": {
+   "vibes": [
+    "culture",
+    "nightlife"
+   ],
+   "lat": 50.1,
+   "lon": 14.26
+  },
+  "VIE": {
+   "vibes": [
+    "culture",
+    "city"
+   ],
+   "lat": 48.11,
+   "lon": 16.57
+  },
+  "DUB": {
+   "vibes": [
+    "city",
+    "nightlife"
+   ],
+   "lat": 53.42,
+   "lon": -6.27
+  },
+  "EDI": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": 55.95,
+   "lon": -3.37
+  },
+  "CPH": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 55.62,
+   "lon": 12.65
+  },
+  "NCE": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 43.66,
+   "lon": 7.22
+  },
+  "NAP": {
+   "vibes": [
+    "culture",
+    "beach"
+   ],
+   "lat": 40.88,
+   "lon": 14.29
+  },
+  "OPO": {
+   "vibes": [
+    "culture",
+    "city"
+   ],
+   "lat": 41.24,
+   "lon": -8.68
+  },
+  "SVQ": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 37.42,
+   "lon": -5.9
+  },
+  "DBV": {
+   "vibes": [
+    "beach",
+    "culture"
+   ],
+   "lat": 42.56,
+   "lon": 18.27
+  },
+  "SPU": {
+   "vibes": [
+    "beach",
+    "nightlife"
+   ],
+   "lat": 43.54,
+   "lon": 16.3
+  },
+  "VCE": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 45.5,
+   "lon": 12.35
+  },
+  "MXP": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": 45.63,
+   "lon": 8.72
+  },
+  "ZRH": {
+   "vibes": [
+    "mountains",
+    "snow",
+    "city"
+   ],
+   "lat": 47.46,
+   "lon": 8.55
+  },
+  "MUC": {
+   "vibes": [
+    "culture",
+    "mountains",
+    "snow"
+   ],
+   "lat": 48.35,
+   "lon": 11.79
+  },
+  "BRU": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 50.9,
+   "lon": 4.48
+  },
+  "MRS": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 43.44,
+   "lon": 5.21
+  },
+  "GVA": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 46.24,
+   "lon": 6.11
+  },
+  "INN": {
+   "vibes": [
+    "snow",
+    "mountains"
+   ],
+   "lat": 47.26,
+   "lon": 11.34
+  },
+  "KEF": {
+   "vibes": [
+    "mountains"
+   ],
+   "lat": 63.98,
+   "lon": -22.6
+  },
+  "NRT": {
+   "vibes": [
+    "city",
+    "culture",
+    "snow"
+   ],
+   "lat": 35.77,
+   "lon": 140.39
+  },
+  "HND": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 35.55,
+   "lon": 139.78
+  },
+  "KIX": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 34.43,
+   "lon": 135.24
+  },
+  "ICN": {
+   "vibes": [
+    "city",
+    "nightlife"
+   ],
+   "lat": 37.46,
+   "lon": 126.44
+  },
+  "HKG": {
+   "vibes": [
+    "city"
+   ],
+   "lat": 22.31,
+   "lon": 113.91
+  },
+  "TPE": {
+   "vibes": [
+    "city",
+    "culture",
+    "mountains"
+   ],
+   "lat": 25.08,
+   "lon": 121.23
+  },
+  "BKK": {
+   "vibes": [
+    "city",
+    "nightlife",
+    "culture"
+   ],
+   "lat": 13.69,
+   "lon": 100.75
+  },
+  "SIN": {
+   "vibes": [
+    "city"
+   ],
+   "lat": 1.36,
+   "lon": 103.99
+  },
+  "DPS": {
+   "vibes": [
+    "beach",
+    "culture"
+   ],
+   "lat": -8.75,
+   "lon": 115.17
+  },
+  "MNL": {
+   "vibes": [
+    "beach"
+   ],
+   "lat": 14.51,
+   "lon": 121.02
+  },
+  "SGN": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 10.82,
+   "lon": 106.65
+  },
+  "HAN": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": 21.22,
+   "lon": 105.81
+  },
+  "KUL": {
+   "vibes": [
+    "city"
+   ],
+   "lat": 2.75,
+   "lon": 101.71
+  },
+  "DEL": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": 28.56,
+   "lon": 77.1
+  },
+  "BOM": {
+   "vibes": [
+    "city"
+   ],
+   "lat": 19.09,
+   "lon": 72.87
+  },
+  "DXB": {
+   "vibes": [
+    "city",
+    "beach"
+   ],
+   "lat": 25.25,
+   "lon": 55.36
+  },
+  "CPT": {
+   "vibes": [
+    "beach",
+    "mountains",
+    "city"
+   ],
+   "lat": -33.97,
+   "lon": 18.6
+  },
+  "SYD": {
+   "vibes": [
+    "beach",
+    "city"
+   ],
+   "lat": -33.95,
+   "lon": 151.18
+  },
+  "AKL": {
+   "vibes": [
+    "mountains",
+    "city"
+   ],
+   "lat": -37.01,
+   "lon": 174.79
+  },
+  "LIM": {
+   "vibes": [
+    "culture"
+   ],
+   "lat": -12.02,
+   "lon": -77.11
+  },
+  "GRU": {
+   "vibes": [
+    "city"
+   ],
+   "lat": -23.43,
+   "lon": -46.47
+  },
+  "EZE": {
+   "vibes": [
+    "city",
+    "culture",
+    "nightlife"
+   ],
+   "lat": -34.82,
+   "lon": -58.54
+  },
+  "BOG": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": 4.7,
+   "lon": -74.15
+  },
+  "MEX": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": 19.44,
+   "lon": -99.07
+  },
+  "TLV": {
+   "vibes": [
+    "beach",
+    "nightlife"
+   ],
+   "lat": 32.01,
+   "lon": 34.89
+  },
+  "YUL": {
+   "vibes": [
+    "culture",
+    "snow",
+    "city"
+   ],
+   "lat": 45.47,
+   "lon": -73.74
+  },
+  "YYZ": {
+   "vibes": [
+    "city"
+   ],
+   "lat": 43.68,
+   "lon": -79.63
+  },
+  "YVR": {
+   "vibes": [
+    "mountains",
+    "city"
+   ],
+   "lat": 49.19,
+   "lon": -123.18
+  },
+  "YYC": {
+   "vibes": [
+    "mountains",
+    "snow"
+   ],
+   "lat": 51.13,
+   "lon": -114.01
+  }
+ }
+}

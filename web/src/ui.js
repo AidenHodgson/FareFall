@@ -37,16 +37,16 @@ let CHAT_ON = false;
 export function setChatOn(v) { CHAT_ON = !!v; }
 
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "" } = {}) {
-  const items = [["deals", "/deals", "Deals"], ["fares", "/fares", "All fares"], ["calendar", "/calendar", "Calendar"], ["anywhere", "/anywhere", "Anywhere"]];
-  const more = [["weekends", "/weekends", "Weekend trips"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
+  const items = [["deals", "/deals", "Deals"], ["fares", "/fares", "All fares"], ["finder", "/finder", "Trip finder"], ["calendar", "/calendar", "Calendar"]];
+  const more = [["anywhere", "/anywhere", "Anywhere under a budget"], ["weekends", "/weekends", "Weekend trips"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
     ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask Seatdip"]] : []), ["how", "/how", "How it works"]];
   const link = ([k, h, n]) => `<a href="${h}"${active === k ? ' class="on" aria-current="page"' : ""}>${n}</a>`;
   const account = me
     ? `<a class="btn small" href="/u/${me.token}">Your page</a>`
-    : `<a class="signin${active === "signin" ? " on" : ""}" href="/signin">Sign in</a><a class="btn small" href="/#signup">Sign up free</a>`;
+    : `<a class="signin${active === "signin" ? " on" : ""}" href="/signin">Sign in</a><a class="btn small" href="/start">Sign up free</a>`;
   const menuAccount = me
     ? `<a href="/u/${me.token}">Your page</a><a href="/u/${me.token}/routes">Your routes</a><a href="/u/${me.token}/settings">Settings</a><a href="/logout">Sign out</a>`
-    : `<a href="/signin">Sign in</a><a href="/#signup">Sign up free</a>`;
+    : `<a href="/signin">Sign in</a><a href="/start">Sign up free</a>`;
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/favicon.svg">
@@ -69,7 +69,7 @@ function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.datas
 </header>
 ${body}
 <footer class="muted small">
-  <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/calendar">Calendar</a><a href="/anywhere">Anywhere</a><a href="/weekends">Weekends</a><a href="/archive">Archive</a><a href="/guides">Guides</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/#signup">Sign up free</a>`}</div>
+  <div class="foot-links"><a href="/deals">Deals</a><a href="/fares">All fares</a><a href="/calendar">Calendar</a><a href="/anywhere">Anywhere</a><a href="/weekends">Weekends</a><a href="/archive">Archive</a><a href="/guides">Guides</a><a href="/how">How it works</a>${me ? `<a href="/u/${me.token}">Your page</a><a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/start">Sign up free</a>`}</div>
   Prices from Google Flights. Fares change fast, so check before you book. Free and
   open source on <a href="https://github.com/AidenHodgson/Seatdip">GitHub</a>. <a href="/privacy">Privacy</a></footer>
 </main>
@@ -234,4 +234,11 @@ a.cd:hover{border-color:var(--muted)}
 .msg.me{align-self:flex-end;background:var(--btn);color:var(--btn-ink)}.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line)}.msg.wait{opacity:.6}
 .chatbox{display:flex;gap:8px;position:sticky;bottom:8px}.chatbox input{flex:1}
 .codebox{font-size:28px;letter-spacing:.3em;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{display:inline-flex;cursor:pointer}.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-weight:600;font-size:15px;user-select:none}
+.chip input:checked+span{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}.chip input:focus-visible+span{outline:2px solid var(--ink)}
+.chips.big .chip span{padding:13px 18px;font-size:16px}
+.onboard{max-width:560px;margin:0 auto}.onboard h1{margin:4px 0 14px}.onboard .step{margin-bottom:16px}
+.progress{height:6px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 22px}.progress i{display:block;height:100%;background:var(--sale);transition:width .25s}
+.obnav{margin-top:10px}html:not(.js) .obnav{display:none}
 `;

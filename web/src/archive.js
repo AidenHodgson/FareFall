@@ -86,7 +86,7 @@ export async function anywherePage(env, url, me) {
       <p class="muted small" style="margin:6px 0 12px">A budget watch checks every place, not just your routes. Leads from Google's Explore map get a real price check before Seatdip emails you.</p>
       ${me ? `<form method="post" action="/u/${me.token}/budget-add" class="row"><input type="hidden" name="origin" value="${origin}"><input type="hidden" name="max" value="${max}">
         <input type="hidden" name="region" value="${esc(region)}"><input type="hidden" name="back" value="routes"><button>Watch anywhere under ${money(max)}</button></form>`
-        : `<a class="btn" href="/#signup">Sign up free to set one</a>`}</div>`;
+        : `<a class="btn" href="/start">Sign up free to set one</a>`}</div>`;
   return page(`Anywhere under ${money(max)} from ${CITY[origin] || origin}: Seatdip`, body, { me, active: "anywhere",
     description: `Cheap round trips from ${CITY[origin] || origin} to anywhere, under a budget you pick.` });
 }

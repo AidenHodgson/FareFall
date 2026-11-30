@@ -27,22 +27,8 @@ function signupBlock(open, msg) {
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
       <div class="row between"><h2 style="margin:0">Get free sale alerts</h2><a class="small" href="/signin">Already signed up? Sign in</a></div>
       ${open ? `
-      <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means Seatdip emails you when a route you care about goes on sale. No password: we email you a link that works as your login.</p>
-      <form method="post" action="/signup" class="stack">
-        <div class="row">
-          <label>First name <input name="name" required maxlength="40" autocomplete="given-name"></label>
-          <label>Email <input name="email" type="email" required maxlength="120" autocomplete="email"></label>
-        </div>
-        <label>Home airport <select name="origin">${[...SIGNUP_ORIGINS].sort((a, b) => (CITY[a] || a).localeCompare(CITY[b] || b)).map((c) => `<option value="${c}"${c === "ATL" ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
-        <fieldset class="packs"><legend>You'll start with ${DEFAULT_ROUTES.length} routes to Europe, Canada and Asia. Also watch:</legend>
-          ${Object.entries(PACKS).map(([k, p]) => `<label class="inline"><input type="checkbox" name="pack" value="${k}"> <span><b>${p.name}</b> <span class="muted small">${p.blurb}</span></span></label>`).join("")}
-        </fieldset>
-        <label class="inline"><input type="checkbox" name="digest" value="1" checked> Also send a short check-in Sunday and Wednesday mornings</label>
-        <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-        <button class="big">Sign up free</button>
-        <p class="muted small" style="margin:0">We only use your name and email to send your alerts. <a href="/privacy">Privacy</a></p>
-        <p class="muted small" style="margin:0">${SIGNUP_ORIGINS.length} U.S. home airports. You can change everything later, including your home airport.</p>
-      </form>` : `<p class="muted">Sign-ups are closed for the moment. Everything else is still free to browse.</p>`}
+      <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means Seatdip emails you when a trip you'd take goes on sale. Five quick questions, no password.</p>
+      <div class="row"><a class="btn big" href="/start">Get started, it takes a minute</a><a class="btn ghost big" href="/finder">Or try the trip finder</a></div>` : `<p class="muted">Sign-ups are closed for the moment. Everything else is still free to browse.</p>`}
 
     </section>`;
 }
@@ -123,7 +109,7 @@ export async function dealsPage(env, url, me) {
     <p class="muted small" style="margin-top:-4px">15% or more under the typical price, but not a full sale.</p>
     ${c.length ? `<div class="fares">${c.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">None right now.</div>`}
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Get these in your inbox</b>
-      <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/#signup">Get free alerts</a></div>`}`;
+      <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/start">Get free alerts</a></div>`}`;
   return page("Deals: Seatdip", body, { wide: true, me, active: "deals", description: "Flights on sale right now, compared to Google's typical price." });
 }
 
@@ -143,7 +129,7 @@ export function signinPage(url, me) {
       </form>
       <p class="muted small">Tip: every Seatdip email has a "Your page" link that signs you in too.</p>
       <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
-        <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
+        <div style="margin-top:10px"><a class="btn" href="/start">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
   return page("Sign in: Seatdip", body, { me, active: "signin" });
 }
@@ -218,6 +204,6 @@ export async function aboutPage(env, me) {
       <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
     </div>
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Ready for sale alerts?</b>
-      <p class="muted small" style="margin:6px 0 12px">Free, takes 30 seconds, no password.</p><a class="btn" href="/#signup">Sign up free</a></div>`}`;
+      <p class="muted small" style="margin:6px 0 12px">Free, takes 30 seconds, no password.</p><a class="btn" href="/start">Sign up free</a></div>`}`;
   return page("How it works: Seatdip", body, { me, active: "how", description: "How Seatdip finds big flight sales using Google's typical prices and 60-day history." });
 }

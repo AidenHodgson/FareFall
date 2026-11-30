@@ -1,4 +1,5 @@
 """Send alert emails with Gmail/any SMTP, or Resend. Prints if neither is set."""
+from datetime import date, timedelta
 import os
 import re
 import smtplib
@@ -437,4 +438,33 @@ def render_budget(name, deals, manage_url=None):
                   "Each place shows up once a week at most, unless the price drops another 10%.")
     text = f"Hi {name},\n\n" + "\n".join(
         f"{city(d['destination'])}: {_money(d['price'])} ({d['depart_date']} to {d['return_date']})" for d in deals)
+    return subject, html, text
+
+
+def render_finder(name, params, results, site=""):
+    """results: finder_jobs rows with a price, cheapest first, one per destination."""
+    from .search import booking_link
+    budget = params.get("budget")
+    label = params.get("label") or "your trip"
+    def row(j):
+        ret = (date.fromisoformat(j["depart_date"]) + timedelta(days=j["nights"])).isoformat()
+        over = budget and j["price"] > budget
+        return (f"""<tr><td style="padding:10px 0;border-top:1px solid {LINE}"><b>{city(j['destination'])}</b>
+              <div style="font-size:13px;color:{MUTED}">{_nice_date(j['depart_date'])} to {_nice_date(ret)}{' &middot; over budget' if over else ''}</div></td>
+            <td align="right" style="padding:10px 0;border-top:1px solid {LINE};white-space:nowrap">
+              <a href="{booking_link(j['origin'], j['destination'], j['depart_date'], ret)}" style="color:{MUTED if over else SALE};font-weight:800;text-decoration:none">{_money(j['price'])} &rsaquo;</a>
+              {f'<div style="font-size:12px;color:{MUTED}">usually {_money(j["typical"])}</div>' if j.get('typical') and j['typical'] > j['price'] else ''}</td></tr>""")
+    if results:
+        inner = panel(f"<div style='font-weight:700'>Real round-trip prices for {label}</div>"
+                      f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='margin-top:6px'>{''.join(row(j) for j in results)}</table>")
+        under = [j for j in results if not budget or j["price"] <= budget]
+        subject = (f"Trip finder: {city(under[0]['destination'])} for {_money(under[0]['price'])}" if under
+                   else f"Trip finder: your matches are over {_money(budget)}")
+    else:
+        inner = panel("Google didn't return prices for those places and dates. Try a wider date range or another month.")
+        subject = "Trip finder: no prices found"
+    more = f"{site}/finder" if site else None
+    html = layout(subject, "Your trip finder results are in.", f"Hi {name}, here's what those places cost for {label}.", inner, more,
+                  "You get this once per search. Prices change, so open Google Flights before you book.")
+    text = f"Hi {name},\n\n" + "\n".join(f"{city(j['destination'])}: {_money(j['price'])} leaving {j['depart_date']}" for j in results)
     return subject, html, text

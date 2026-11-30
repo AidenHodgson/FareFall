@@ -15,19 +15,22 @@
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  MAX_ROUTES, MAX_USERS, PACKS, REGIONS, SIGNUPS_PER_DAY, SIGNUPS_PER_IP_PER_DAY, SIGNUP_ORIGINS,
+  MAX_ROUTES, MAX_USERS, NEARBY, PACKS, REGIONS, SIGNUPS_PER_DAY, SIGNUPS_PER_IP_PER_DAY, SIGNUP_ORIGINS,
   airlineName, regionOf,
 } from "./data.js";
 import {
   accountFares, accountHome, accountRoutes, accountSettings, accountTrips, packInserts, starterInserts, userAction,
 } from "./account.js";
 import { api } from "./api.js";
-import { linkEmail, sendMail } from "./mail.js";
+import { linkEmail, sendMail, welcomeEmail } from "./mail.js";
+import { fillClimate, finderCheck, finderPage } from "./finder.js";
+import { startPage, vibeRoutes } from "./onboarding.js";
 import { anywherePage, archivePage, guidesIndex, studentGuide, trendsPage } from "./archive.js";
 import { codePage, handleCodeStart, handleCodeVerify, signinPage } from "./auth.js";
 import { breakPage, breaksIndex, calendarPage, weekendsPage } from "./calendar.js";
 import { chatApi, chatEnabled, chatPage } from "./chat.js";
 import { airportPage, destinationPage } from "./places.js";
+import { SCHOOLS } from "./schools.js";
 import { dispatch, recentRuns } from "./github.js";
 import { aboutPage, dealsPage, landingPage, privacyPage } from "./landing.js";
 import { routePage } from "./route.js";
@@ -36,6 +39,7 @@ import { FAVICON, ago, esc, money, page, redirect, setChatOn } from "./ui.js";
 export default {
   // Cloudflare cron (wrangler.toml): start the price check on time, then the watchdog
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(fillClimate(env, 10).catch((e) => console.log("climate", String(e))));
     const r = await dispatch(env, "check.yml", { source: "cloudflare" });
     await setSetting(env, "cf_dispatch", r.ok ? "ok" : `error: ${r.error}`);
     try {
@@ -85,10 +89,16 @@ async function route(request, env, ctx) {
     if (parts[0] === "guides" && !parts[1]) return guidesIndex(me);
     if (parts[0] === "guides" && parts[1] === "students") return studentGuide(me);
     if (parts[0] === "chat") return chatPage(env, me);
+    if (parts[0] === "finder") return finderPage(env, url, me);
+    if (parts[0] === "start") {
+      const open = await env.DB.prepare("SELECT value FROM settings WHERE key = 'signups_open'").first();
+      return startPage(url, open?.value !== "0");
+    }
     if (parts[0] === "signin" && parts[1] === "code") return codePage(url);
   }
   if (parts[0] === "signin" && parts[1] === "code" && method === "POST") return handleCodeStart(request, env, ctx, await readForm(request));
   if (parts[0] === "signin" && parts[1] === "verify" && method === "POST") return handleCodeVerify(env, await readForm(request));
+  if (parts[0] === "finder" && parts[1] === "check" && method === "POST") return finderCheck(request, env, ctx, await currentUser(request, env), await readForm(request));
 
   if (parts.length === 0) return landingPage(env, url, me);
   if (parts[0] === "deals" && method === "GET") return dealsPage(env, url, me);
@@ -104,11 +114,15 @@ async function route(request, env, ctx) {
     return new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": "fw=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
   }
   if (parts[0] === "signup" && method === "POST") return signup(request, env, ctx);
+  if (parts[0] === "welcome") return page("Check your email: Seatdip", `<div class="signin-wrap"><h1>Check your email</h1>
+    <p class="lede">${esc(url.searchParams.get("m") || "Check your email.")}</p>
+    <p class="muted">It should be there within a few seconds. Nothing? Check spam, or <a href="/signin">sign in with a code</a>.</p>
+    <div class="row" style="margin-top:14px"><a class="btn" href="/finder">Try the trip finder</a><a class="btn ghost" href="/deals">See today's deals</a></div></div>`);
   if (parts[0] === "link" && method === "POST") return lostLink(request, env, ctx);
 
   if (parts[0] === "u" && parts[1]) {
     const user = await env.DB.prepare("SELECT * FROM users WHERE token = ?").bind(parts[1]).first();
-    if (!user) return page("Link not found", `<h1>Link not found</h1><p class="lede">This link doesn't work anymore. <a href="/#signup">Get a new one emailed to you</a>.</p>`, { status: 404 });
+    if (!user) return page("Link not found", `<h1>Link not found</h1><p class="lede">This link doesn't work anymore. <a href="/signin">Sign in with a code</a>.</p>`, { status: 404 });
     const base = `/u/${parts[1]}`;
     if (method === "GET" && parts.length === 2) {
       let msg = url.searchParams.get("m");
@@ -156,6 +170,7 @@ async function route(request, env, ctx) {
   if (parts[0] === "admin") {
     if (!env.ADMIN_KEY || parts[1] !== env.ADMIN_KEY) return page("Not found", "<h1>Not found</h1>", { status: 404 });
     const base = `/admin/${parts[1]}`;
+    if (parts[2] === "climate") return new Response(JSON.stringify(await fillClimate(env, 40)), { headers: { "content-type": "application/json" } });
     if (method === "GET") return adminPage(env, url, base, url.searchParams.get("m"));
     if (method === "POST" && parts[2] === "user") {
       const form = await readForm(request);
@@ -236,7 +251,7 @@ async function faresPage(env, url, me) {
       : `<div class="card empty muted">${airline ? `No ${esc(airlineName(airline))} fares on these routes in the latest check.` : "No fares yet. The first check fills this in."}</div>`}
     <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, at least 30% under the typical price, and at least $150 saved. Those are the fares Seatdip emails about.</p>
     <div class="card" style="margin-top:18px;text-align:center"><b>Get an email when these go on sale</b>
-      <p class="muted small" style="margin:6px 0 12px">Free. Only big sales.</p><a class="btn" href="/#signup">Get free alerts</a></div>`;
+      <p class="muted small" style="margin:6px 0 12px">Free. Only big sales.</p><a class="btn" href="/start">Get free alerts</a></div>`;
   return page("All fares: Seatdip", body, { wide: true, me, active: "fares", description: "The best current round-trip fare on every route Seatdip watches, compared to Google's typical price." });
 }
 
@@ -262,8 +277,10 @@ function filterForm(url, { region, airline, sort, from = "", origins = [] }, act
 
 async function signup(request, env, ctx) {
   const form = await readForm(request);
-  const back = (m) => redirect(`/?m=${encodeURIComponent(m)}#signup`);
-  if (form.get("website")) return back("Thanks! Check your email.");  // bot filled the hidden field
+  const flow = form.get("flow") === "start";
+  const back = (m) => redirect(flow ? `/start?m=${encodeURIComponent(m)}` : `/?m=${encodeURIComponent(m)}#signup`);
+  const done = (m) => redirect(`/welcome?m=${encodeURIComponent(m)}`);
+  if (form.get("website")) return done("Thanks! Check your email.");  // bot filled the hidden field
   const open = await env.DB.prepare("SELECT value FROM settings WHERE key = 'signups_open'").first();
   if (open?.value === "0") return back("Sign-ups are closed for the moment.");
   const name = (form.get("name") || "").toString().trim().slice(0, 40);
@@ -285,19 +302,30 @@ async function signup(request, env, ctx) {
   if (existing) {
     // Same answer either way, so nobody can use this form to check who's signed up
     await queueEmail(env, ctx, "link", existing.id);
-    return back("Thanks! Check your email for your link.");
+    return done("Check your email for your link.");
   }
   if (counts.users >= MAX_USERS) return back("Seatdip is full for now. Check back soon.");
 
+  const vibes = [...new Set(form.getAll("vibe").map(String))].filter((v) => ["beach", "mountains", "city", "culture", "nightlife", "snow"].includes(v));
+  const school = SCHOOLS[form.get("school")] ? String(form.get("school")) : null;
+  const airlines = [...new Set(form.getAll("airline").map(String))].filter((a) => AIRLINE_CODES.has(a));
+  const nearby = form.get("nearby_on") ? (NEARBY[origin] || []).filter(([, h]) => h <= 4).map(([c]) => c) : [];
+  const token = randomToken();
   const r = await env.DB.prepare(
-    "INSERT INTO users (name, email, token, confirmed, source, digest) VALUES (?, ?, ?, 0, 'signup', ?)"
-  ).bind(name, email, randomToken(), form.get("digest") ? 1 : 0).run();
+    `INSERT INTO users (name, email, token, confirmed, source, digest, vibes, school, breaks_only, airlines, airline_mode, nearby)
+     VALUES (?, ?, ?, 0, 'signup', ?, ?, ?, ?, ?, 'prefer', ?)`
+  ).bind(name, email, token, form.get("digest") ? 1 : 0, vibes.join(",") || null, school, school && form.get("breaks_only") ? 1 : 0,
+    airlines.join(",") || null, nearby.join(",") || null).run();
   const userId = r.meta.last_row_id;
-  const inserts = starterInserts(env, userId, origin, []);
+  const inserts = vibes.length
+    ? vibeRoutes(origin, vibes).map(([d, lo, hi]) => env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)").bind(userId, origin, d, lo, hi))
+    : starterInserts(env, userId, origin, []);
   for (const k of form.getAll("pack").map(String)) if (PACKS[k]) inserts.push(...packInserts(env, userId, origin, k, []));
   await env.DB.batch(inserts.slice(0, MAX_ROUTES));
-  await queueEmail(env, ctx, "welcome", userId);
-  return back(`Thanks, ${name}! Check your email and tap the link to turn on your alerts.`);
+  // Confirm email straight to Gmail; the fuller welcome email through the outbox if that fails
+  const m = welcomeEmail(name, `${new URL(request.url).origin}/u/${token}`, inserts.length, CITY[origin] || origin);
+  if (!(await sendMail(env, email, m.subject, m.html, m.text))) await queueEmail(env, ctx, "welcome", userId);
+  return done(`Thanks, ${name}! Check your email and tap the link to turn on your alerts.`);
 }
 
 async function lostLink(request, env, ctx) {
