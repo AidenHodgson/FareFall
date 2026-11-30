@@ -51,7 +51,7 @@ export function bestPerRoute(rows, { airlines = [], mode = "prefer", keep = null
   return out;
 }
 
-function fareFor(r, airlines) {
+export function fareFor(r, airlines) {
   let price = r.price;
   let carrier = (r.airline || "").split(",").filter(Boolean);
   let stops = r.stops;
@@ -83,7 +83,7 @@ export function sortFares(list, sort) {
     : (a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price);
 }
 
-export function fareCard(f) {
+export function fareCard(f, airlineFilter = "") {
   const who = f.carrier.length ? f.carrier.slice(0, 2).map(airlineName).join(" + ") : "";
   const how = f.stops === 0 ? "nonstop" : f.stops ? `${f.stops} stop${f.stops > 1 ? "s" : ""}` : "";
   const badge = f.sale ? `<span class="badge sale">Sale &middot; ${f.pct}% off</span>`
@@ -91,7 +91,7 @@ export function fareCard(f) {
     : f.pct != null && f.pct > 0 ? `<span class="badge">${f.pct}% under usual</span>`
     : f.pct != null ? `<span class="badge">About usual</span>` : "";
   const nights = Math.round((new Date(f.ret) - new Date(f.depart)) / 86400000);
-  return `<a class="fare${f.sale ? " sale" : ""}" href="${flightsUrl(f.origin, f.destination, f.depart, f.ret)}" target="_blank" rel="noopener">
+  return `<a class="fare${f.sale ? " sale" : ""}" href="/r/${f.origin}-${f.destination}${f.carrier.length === 1 && airlineFilter ? `?airline=${airlineFilter}` : ""}">
     <div class="head">
       <div><div class="to">${esc(CITY[f.origin] || f.origin)} to</div><div class="city">${esc(CITY[f.destination] || f.destination)}</div></div>
       <div><div class="price">${money(f.price)}</div>${f.typical && f.typical > f.price ? `<div class="was">${money(f.typical)}</div>` : ""}</div>
@@ -100,6 +100,6 @@ export function fareCard(f) {
     <div class="meta">${niceDate(f.depart)} to ${niceDate(f.ret)} &middot; ${nights} nights<br>
       ${[who, how].filter(Boolean).join(", ") || "Round trip"}${f.fellBack ? " (your airlines don't fly this one)" : ""}
       ${f.rangeLow && f.rangeHigh ? `<br>Usually ${money(f.rangeLow)} to ${money(f.rangeHigh)}` : ""}</div>
-    <div class="go">See this trip &rsaquo;</div>
+    <div class="go">Price history and all dates &rsaquo;</div>
   </a>`;
 }

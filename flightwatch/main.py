@@ -9,9 +9,10 @@ import argparse
 import json
 import logging
 import os
+import time
 from datetime import date, timedelta
 
-from . import airlines, deals, github_alert, mailer, notify, window
+from . import airlines, deals, github_alert, mailer, notify, outbox, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -25,13 +26,22 @@ def load_watches(db):
                   u.token AS user_token, u.basecamp AS user_basecamp,
                   u.airlines AS user_airlines, u.airline_mode AS user_airline_mode
            FROM watches w JOIN users u ON u.id = w.user_id
-           WHERE w.active = 1 AND u.active = 1"""
+           WHERE w.active = 1 AND u.active = 1 AND u.confirmed = 1"""
     )
 
 
-def route_key(w):
-    nights = round((w["min_nights"] + w["max_nights"]) / 2)
-    return (w["origin"], w["destination"], w["cabin"], nights)
+def trip_length(w, slot=None):
+    """Rotate through middle, shortest and longest trip length, one per run, so every
+    length gets checked over a day without tripling the searches in a single run."""
+    lo, hi = w["min_nights"], w["max_nights"]
+    choices = [round((lo + hi) / 2), lo, hi]
+    if slot is None:
+        slot = int(time.time() // (3 * 3600))
+    return choices[slot % 3]
+
+
+def route_key(w, slot=None):
+    return (w["origin"], w["destination"], w["cabin"], trip_length(w, slot))
 
 
 def route_history(db, origin, destination, cabin):
@@ -44,14 +54,35 @@ def route_history(db, origin, destination, cabin):
     return [r["price"] for r in rows], len({r["day"] for r in rows})
 
 
+def save_trend(db, origin, dest, cabin, results):
+    """Keep Google's 60-day history for the cheapest date, for the route page and emails."""
+    with_hist = [(dep, ret, r) for dep, ret, r in results if len(r.get("history") or []) >= 10]
+    if not with_hist:
+        return
+    dep, ret, r = min(with_hist, key=lambda x: x[2]["price"])
+    series = trend.series_from_history(r["history"])
+    db.execute(
+        """INSERT INTO route_trends (origin, destination, cabin, depart_date, return_date, series, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+           ON CONFLICT(origin, destination, cabin) DO UPDATE SET depart_date=excluded.depart_date,
+             return_date=excluded.return_date, series=excluded.series, updated_at=excluded.updated_at""",
+        [origin, dest, cabin, dep.isoformat(), ret.isoformat(), json.dumps(series, separators=(",", ":"))],
+    )
+
+
 def pick_options(w, results):
     """Each date's itineraries, narrowed to the person's airlines.
 
     'only' mode: just those airlines. 'prefer' mode (the default): those airlines
     if they fly this route on any date we checked, otherwise any airline."""
     wanted = airlines.parse(w.get("user_airlines"))
-    per_date = [(dep, ret, r, r.get("options") or [{"price": r["price"], "airlines": [], "stops": None}])
-                for dep, ret, r in results]
+    max_stops = w.get("max_stops")
+    per_date = []
+    for dep, ret, r in results:
+        opts = r.get("options") or [{"price": r["price"], "airlines": [], "stops": None}]
+        if max_stops is not None:  # nonstop only / one stop max
+            opts = [o for o in opts if o.get("stops") is not None and o["stops"] <= max_stops]
+        per_date.append((dep, ret, r, opts))
     if not wanted:
         return per_date, False
     narrowed = [(dep, ret, r, [o for o in opts if airlines.matches(o, wanted)]) for dep, ret, r, opts in per_date]
@@ -85,6 +116,8 @@ def evaluate_watch(w, results, normal):
     if not sales:
         return None
     top = min(sales, key=lambda x: x["price"])
+    top_r = next((r for d, _, r in results if d == top["dep"]), {})
+    verdict = trend.verdict(trend.series_from_history(top_r.get("history")), top["price"])
     usual = int(top["usual"]) if top["usual"] else None
     return {
         "origin": w["origin"], "destination": w["destination"],
@@ -95,6 +128,7 @@ def evaluate_watch(w, results, normal):
         "nights": (top["ret"] - top["dep"]).days,
         "flight": airlines.describe(top["option"]),
         "other_airline": fell_back,
+        "trend": verdict,
         "window": window.describe([x["dep"] for x in sales]),
         "window_share": window.share(len(sales), checked),
         "sale_dates": len(sales),
@@ -128,6 +162,25 @@ def run(test=False, dry_run=False):
     if dry_run:
         mailer.send = lambda to, subject, html, text: print(f"\n[dry run] would email {to}: {subject}\n{text}\n")
         github_alert.report_failure = github_alert.clear_failure = lambda *a, **k: None
+    # Send any queued welcome or lost-link emails first, so they aren't stuck behind the check
+    if not dry_run:
+        try:
+            outbox.run(db)
+        except Exception as e:
+            log.warning("outbox failed: %s", e)
+
+    # Cloudflare starts checks on time and GitHub's own schedule is a backup.
+    # Skip if another check started recently so the two don't double up.
+    if not test and not dry_run and not os.environ.get("FORCE_CHECK"):
+        last = db.query("SELECT value FROM settings WHERE key = 'check_started' AND "
+                        "value >= datetime('now', '-100 minutes')")
+        if last:
+            log.info("A check already started at %s UTC. Skipping this one.", last[0]["value"])
+            return
+    if not dry_run:
+        db.execute("INSERT INTO settings (key, value, updated_at) VALUES ('check_started', datetime('now'), datetime('now')) "
+                   "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+
     checker = PriceChecker()
     every = int(os.environ.get("SAMPLE_EVERY_DAYS", "10"))
     watches = load_watches(db)
@@ -139,6 +192,10 @@ def run(test=False, dry_run=False):
     groups = {}
     for w in watches:
         groups.setdefault(route_key(w), []).append(w)
+    # Keep a run to a reasonable number of Google searches as more routes get added
+    if not os.environ.get("SAMPLE_EVERY_DAYS") and len(groups) > 60:
+        every = 14
+    log.info("%d people watching %d unique routes, a date every %d days", len({w['user_id'] for w in watches}), len(groups), every)
 
     # Recent alerts for everyone in one call, to avoid a database call per route per person
     recent_alerts = {}
@@ -179,6 +236,7 @@ def run(test=False, dry_run=False):
                    VALUES """ + ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(chunk)),
                 [v for row in chunk for v in row],
             )
+        save_trend(db, origin, dest, cabin, results)
         log.info("%s-%s %s %sn: %d prices, own normal=%s", origin, dest, cabin, nights, len(results), normal)
         if not results:
             continue

@@ -1,0 +1,37 @@
+name: Send emails
+
+# Welcome emails for new sign-ups and "email me my link" requests.
+# The website starts this right away; every price check also sends them as a backup.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 */6 * * *"
+
+concurrency:
+  group: send-emails
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Send queued emails
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID || '7fd78c7f-f1f6-4cf9-b942-0403e3873dc8' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER || 'flightwatchalerts@gmail.com' }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'Flightwatch <flightwatchalerts@gmail.com>' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://flightwatch.aidentjhodgson.workers.dev' }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: python -m flightwatch.outbox

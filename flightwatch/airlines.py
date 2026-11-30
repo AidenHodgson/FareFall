@@ -8,6 +8,12 @@ NAMES = {
     "TK": "Turkish", "QR": "Qatar", "EK": "Emirates", "KE": "Korean Air", "NH": "ANA",
     "JL": "Japan Airlines", "SQ": "Singapore Airlines", "CX": "Cathay Pacific",
     "BR": "EVA Air", "CI": "China Airlines", "TG": "Thai", "AM": "Aeromexico",
+    "OS": "Austrian", "SN": "Brussels Airlines", "TP": "TAP Portugal", "AY": "Finnair", "SK": "SAS",
+    "FI": "Icelandair", "LO": "LOT", "A3": "Aegean", "UX": "Air Europa", "VY": "Vueling", "WS": "WestJet",
+    "CM": "Copa", "AV": "Avianca", "LA": "LATAM", "VN": "Vietnam Airlines", "PR": "Philippine Airlines",
+    "MH": "Malaysia Airlines", "AI": "Air India", "CA": "Air China", "MU": "China Eastern",
+    "CZ": "China Southern", "OZ": "Asiana", "ET": "Ethiopian", "MS": "EgyptAir", "EY": "Etihad",
+    "QF": "Qantas", "NZ": "Air New Zealand", "HA": "Hawaiian", "G4": "Allegiant", "Y4": "Volaris",
 }
 
 

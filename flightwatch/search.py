@@ -105,6 +105,7 @@ class PriceChecker:
             "typical": insights.get("typical"),
             "range_low": insights.get("range_low"),
             "range_high": insights.get("range_high"),
+            "history": insights.get("history") or [],
         }
 
     def cheapest_round_trip(self, origin, destination, cabin, depart, nights):
@@ -124,6 +125,10 @@ def parse_insights(payload):
         val = lambda i: int(block[i][1]) if block[i] and block[i][1] is not None else None
         out = {"level": block[0], "current": val(1), "typical": val(2),
                "range_low": val(4), "range_high": val(5)}
+        try:
+            out["history"] = block[10][0] if block[10] else []  # [[ms, price], ...] for these dates
+        except (IndexError, TypeError):
+            out["history"] = []
         if out["typical"] and out["range_low"] and out["range_high"] and out["range_low"] <= out["range_high"]:
             return out
     except (IndexError, TypeError, ValueError):

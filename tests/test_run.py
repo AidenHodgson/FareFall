@@ -208,3 +208,51 @@ def test_only_mode_never_falls_back(monkeypatch):
 def test_small_savings_are_not_sales():
     from flightwatch import deals
     assert not deals.is_sale(300, 420, 320, 25)  # 29% off but only $120 saved
+
+
+def test_second_check_soon_after_is_skipped(monkeypatch):
+    monkeypatch.delenv("FORCE_CHECK")
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
+    db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'FRA')")
+    calls = []
+
+    class Counting(FakeChecker):
+        def check(self, *a):
+            calls.append(a)
+            return super().check(*a)
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main, "PriceChecker", lambda: Counting(900, 768, 580))
+    main.run()
+    first = len(calls)
+    main.run()  # e.g. GitHub's backup schedule firing right after Cloudflare's
+    assert first > 0 and len(calls) == first
+
+
+def test_nonstop_only_filters_out_one_stop_sales(monkeypatch):
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('A', 'a@x.com')")
+    db.execute("INSERT INTO watches (user_id, origin, destination, max_stops) VALUES (1, 'ATL', 'ICN', 0)")
+    sent = _run(monkeypatch, db, OptionsChecker(aa=900, dl=1000))  # both 1 stop
+    assert sent == []
+
+
+def test_trip_length_rotates():
+    w = {"min_nights": 5, "max_nights": 10}
+    assert [main.trip_length(w, s) for s in range(3)] == [8, 5, 10]
+
+
+def test_outbox_sends_welcome_and_link(monkeypatch):
+    from flightwatch import outbox
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email, token, confirmed, source) VALUES ('Sam', 's@x.com', 'tk', 0, 'signup')")
+    db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'LHR')")
+    db.execute("INSERT INTO outbox (kind, user_id) VALUES ('welcome', 1)")
+    db.execute("INSERT INTO outbox (kind, user_id) VALUES ('link', 1)")
+    sent = []
+    monkeypatch.setenv("SITE_URL", "https://fw.example.com")
+    monkeypatch.setattr(outbox.mailer, "send", lambda *a: sent.append(a))
+    assert outbox.run(db) == 2
+    assert sent[0][1] == "Confirm your Flightwatch account" and "https://fw.example.com/u/tk" in sent[0][3]
+    assert sent[1][1] == "Your Flightwatch link"
+    assert outbox.run(db) == 0  # not sent twice

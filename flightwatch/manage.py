@@ -14,6 +14,14 @@ from fli.models import Airport
 
 from .db import D1
 
+# Optional route sets, added from the settings page (keep in sync with PACKS in web/src/data.js)
+ROUTE_PACKS = {
+    "beach": ((4, 7), ["CUN", "SJU", "PUJ", "MBJ", "NAS", "AUA", "SJO", "LIR", "HNL", "OGG"]),
+    "europe2": ((5, 10), ["OPO", "SVQ", "NAP", "NCE", "DBV", "SPU", "BRU", "VCE"]),
+    "us": ((3, 5), ["LAX", "SFO", "SEA", "LAS", "DEN", "BOS", "JFK", "MIA", "SAN"]),
+    "world": ((7, 14), ["DXB", "CPT", "SYD", "AKL", "LIM", "GRU", "EZE", "BOG", "MEX", "TLV"]),
+}
+
 # Starter routes for new people (keep in sync with web/src/index.js)
 DEFAULT_ROUTES = [
     # Europe: 5 to 10 nights

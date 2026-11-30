@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   airlines TEXT,                   -- e.g. 'DL' or 'DL,AF'; empty = any airline
   airline_mode TEXT NOT NULL DEFAULT 'prefer', -- 'prefer' (fall back if they don't fly it) or 'only'
   digest INTEGER NOT NULL DEFAULT 0, -- 1 = check-in email Sunday and Wednesday mornings
+  confirmed INTEGER NOT NULL DEFAULT 1, -- 0 until a self sign-up opens their link
+  source TEXT NOT NULL DEFAULT 'admin', -- 'admin' or 'signup'
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_token ON users(token);
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS watches (
   months_ahead INTEGER NOT NULL DEFAULT 6,
   max_price INTEGER,               -- always alert under this price (optional)
   drop_pct INTEGER NOT NULL DEFAULT 30, -- alert when this % below normal
+  max_stops INTEGER,               -- NULL any, 0 nonstop only, 1 one stop max
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -66,4 +69,24 @@ CREATE TABLE IF NOT EXISTS digests (
   day TEXT NOT NULL,
   sent_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS route_trends (
+  origin TEXT NOT NULL, destination TEXT NOT NULL, cabin TEXT NOT NULL,
+  depart_date TEXT, return_date TEXT,
+  series TEXT NOT NULL,            -- JSON [[YYYY-MM-DD, price], ...]: Google's 60-day history for the best date
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (origin, destination, cabin)
+);
+-- Emails the website asks the checker to send (welcome, lost link)
+CREATE TABLE IF NOT EXISTS outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, user_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), sent_at TEXT, error TEXT
+);
+CREATE TABLE IF NOT EXISTS signups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, email TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

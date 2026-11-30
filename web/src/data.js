@@ -19,7 +19,8 @@ export const AIRPORTS = [
   ["FRA", "Frankfurt", "europe"], ["MUC", "Munich", "europe"], ["BER", "Berlin", "europe"], ["ZRH", "Zurich", "europe"], ["FCO", "Rome", "europe"],
   ["MXP", "Milan", "europe"], ["VCE", "Venice", "europe"], ["BCN", "Barcelona", "europe"], ["MAD", "Madrid", "europe"], ["LIS", "Lisbon", "europe"],
   ["ATH", "Athens", "europe"], ["IST", "Istanbul", "europe"], ["CPH", "Copenhagen", "europe"], ["KEF", "Reykjavik", "europe"], ["PRG", "Prague", "europe"],
-  ["VIE", "Vienna", "europe"], ["BRU", "Brussels", "europe"], ["NCE", "Nice", "europe"],
+  ["VIE", "Vienna", "europe"], ["BRU", "Brussels", "europe"], ["NCE", "Nice", "europe"], ["NAP", "Naples", "europe"],
+  ["OPO", "Porto", "europe"], ["SVQ", "Seville", "europe"], ["DBV", "Dubrovnik", "europe"], ["SPU", "Split", "europe"], ["MRS", "Marseille", "europe"],
   ["DXB", "Dubai", "middle_east"], ["DOH", "Doha", "middle_east"], ["TLV", "Tel Aviv", "middle_east"], ["CPT", "Cape Town", "africa"],
   ["NRT", "Tokyo Narita", "asia"], ["HND", "Tokyo", "asia"], ["KIX", "Osaka", "asia"], ["ICN", "Seoul", "asia"], ["HKG", "Hong Kong", "asia"],
   ["TPE", "Taipei", "asia"], ["PVG", "Shanghai", "asia"], ["MNL", "Manila", "asia"], ["SGN", "Ho Chi Minh City", "asia"], ["HAN", "Hanoi", "asia"],
@@ -44,7 +45,16 @@ export const AIRLINES = [
   ["TK", "Turkish"], ["QR", "Qatar"], ["EK", "Emirates"], ["KE", "Korean Air"], ["NH", "ANA"],
   ["JL", "Japan Airlines"], ["SQ", "Singapore Airlines"], ["CX", "Cathay Pacific"], ["BR", "EVA Air"],
 ];
-export const AIRLINE_NAME = Object.fromEntries(AIRLINES);
+// Names for airlines that show up in results but aren't in the picker
+const MORE_AIRLINES = {
+  OS: "Austrian", SN: "Brussels Airlines", TP: "TAP Portugal", AY: "Finnair", SK: "SAS", AZ: "ITA Airways",
+  FI: "Icelandair", LO: "LOT", A3: "Aegean", UX: "Air Europa", VY: "Vueling", WS: "WestJet", F9: "Frontier",
+  NK: "Spirit", AM: "Aeromexico", CM: "Copa", AV: "Avianca", LA: "LATAM", CI: "China Airlines", TG: "Thai",
+  VN: "Vietnam Airlines", PR: "Philippine Airlines", MH: "Malaysia Airlines", AI: "Air India", CA: "Air China",
+  MU: "China Eastern", CZ: "China Southern", OZ: "Asiana", ET: "Ethiopian", MS: "EgyptAir", EY: "Etihad",
+  QF: "Qantas", NZ: "Air New Zealand", HA: "Hawaiian", G4: "Allegiant", SY: "Sun Country", Y4: "Volaris",
+};
+export const AIRLINE_NAME = { ...MORE_AIRLINES, ...Object.fromEntries(AIRLINES) };
 export const AIRLINE_CODES = new Set(AIRLINES.map(([c]) => c));
 export const airlineName = (c) => AIRLINE_NAME[c] || c;
 
@@ -56,7 +66,25 @@ export const DEFAULT_ROUTES = [
   ...["YYZ", "YUL", "YVR"].map((d) => [d, 3, 7]),
   ...["HND", "ICN", "HKG", "SIN", "BKK", "TPE", "KIX", "MNL", "SGN", "DEL", "KUL", "PVG"].map((d) => [d, 7, 14]),
 ];
-export const MAX_ROUTES = 50;
+export const MAX_ROUTES = 60;
+
+// Extra route sets anyone can add with one tap. Keep in sync with ROUTE_PACKS in flightwatch/manage.py.
+export const PACKS = {
+  beach: { name: "Beach and sun", blurb: "Caribbean, Mexico, Costa Rica and Hawaii", nights: [4, 7],
+           dests: ["CUN", "SJU", "PUJ", "MBJ", "NAS", "AUA", "SJO", "LIR", "HNL", "OGG"] },
+  europe2: { name: "More of Europe", blurb: "Porto, Seville, Naples, Nice, Croatia and more", nights: [5, 10],
+             dests: ["OPO", "SVQ", "NAP", "NCE", "DBV", "SPU", "BRU", "VCE"] },
+  us: { name: "U.S. cities", blurb: "West Coast, Vegas, Denver, Boston, New York and Miami", nights: [3, 5],
+        dests: ["LAX", "SFO", "SEA", "LAS", "DEN", "BOS", "JFK", "MIA", "SAN"] },
+  world: { name: "Farther away", blurb: "Dubai, Cape Town, Sydney, Auckland and South America", nights: [7, 14],
+           dests: ["DXB", "CPT", "SYD", "AKL", "LIM", "GRU", "EZE", "BOG", "MEX", "TLV"] },
+};
+
+// Self sign-up limits
+export const SIGNUP_ORIGINS = ["ATL"];   // home airports open for sign-up right now
+export const MAX_USERS = 200;
+export const SIGNUPS_PER_IP_PER_DAY = 3;
+export const SIGNUPS_PER_DAY = 40;
 
 // Same sale rule as the checker (flightwatch/deals.py)
 export const SALE_DROP = 30;

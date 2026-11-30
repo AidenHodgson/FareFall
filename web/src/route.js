@@ -1,0 +1,132 @@
+// Route page: 60-day price chart, book-or-wait, and every date checked.
+import { fareFor, flightsUrl } from "./board.js";
+import { AIRLINES, AIRLINE_CODES, CITY, airlineName } from "./data.js";
+import { ago, esc, money, niceDate, page } from "./ui.js";
+
+export async function routePage(env, url, origin, dest, nav = "") {
+  const cabin = "ECONOMY";
+  const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
+  const last = await env.DB.prepare(
+    "SELECT MAX(checked_at) AS t FROM prices WHERE origin = ? AND destination = ? AND cabin = ?"
+  ).bind(origin, dest, cabin).first();
+  if (!last?.t) {
+    return page("Route not found", `<h1>No fares yet</h1><p class="lede">Flightwatch isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, nav });
+  }
+  const { results: rows } = await env.DB.prepare(
+    `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-3 hours')
+     ORDER BY depart_date`
+  ).bind(origin, dest, cabin, last.t).all();
+  const trendRow = await env.DB.prepare(
+    "SELECT * FROM route_trends WHERE origin = ? AND destination = ? AND cabin = ?"
+  ).bind(origin, dest, cabin).first();
+  const { results: daily } = await env.DB.prepare(
+    `SELECT date(checked_at) AS day, MIN(price) AS low FROM prices
+     WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', '-60 days')
+     GROUP BY day ORDER BY day`
+  ).bind(origin, dest, cabin).all();
+
+  const fares = rows.map((r) => fareFor(r, airline ? [airline] : [])).filter(Boolean);
+  const best = [...fares].sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price)[0];
+  const cheapest = [...fares].sort((a, b) => a.price - b.price)[0];
+  const series = trendRow ? JSON.parse(trendRow.series || "[]") : [];
+  const v = verdict(series, trendRow && cheapest ? fares.find((f) => f.depart === trendRow.depart_date)?.price ?? cheapest.price : cheapest?.price);
+  const from = CITY[origin] || origin, to = CITY[dest] || dest;
+
+  const airlineSelect = `<form method="get" class="filters" style="margin:0">
+    <select name="airline" onchange="this.form.submit()" aria-label="Airline">
+      <option value="">Any airline</option>
+      ${AIRLINES.map(([c, n]) => `<option value="${c}"${c === airline ? " selected" : ""}>${n}</option>`).join("")}
+    </select><noscript><button class="small">Go</button></noscript></form>`;
+
+  const body = `
+    <a class="small" href="/fares">&lsaquo; All routes</a>
+    <h1 style="margin-top:8px">${esc(from)} to ${esc(to)}</h1>
+    <div class="stat"><span>Round trip, economy</span><span>Checked ${ago(last.t)}</span><span>${fares.length} departure dates</span></div>
+    ${airlineSelect}
+    ${best ? `
+    <div class="card hero-fare">
+      <div class="row between nowrap">
+        <div><div class="muted small">Best deal right now</div>
+          <div class="bigprice${best.sale ? " sale" : ""}">${money(best.price)}</div>
+          ${best.typical ? `<div class="muted small">Typical ${money(best.typical)}${best.rangeLow ? `, usually ${money(best.rangeLow)} to ${money(best.rangeHigh)}` : ""}</div>` : ""}</div>
+        <div style="text-align:right">${best.sale ? `<span class="badge sale">Sale &middot; ${best.pct}% off</span>` : best.pct > 0 ? `<span class="badge${best.good ? " good" : ""}">${best.pct}% under usual</span>` : `<span class="badge">About usual</span>`}</div>
+      </div>
+      <div class="meta" style="margin-top:8px">${niceDate(best.depart)} to ${niceDate(best.ret)} &middot; ${who(best)}</div>
+      <a class="btn" style="margin-top:12px" href="${flightsUrl(origin, dest, best.depart, best.ret)}" target="_blank" rel="noopener">Open on Google Flights</a>
+    </div>` : `<div class="card empty muted">No ${esc(airlineName(airline))} fares on this route in the latest check.</div>`}
+
+    ${v ? `<div class="verdict ${v.tone}"><b>${v.label}.</b> ${esc(v.detail)}</div>` : ""}
+
+    ${series.length >= 10 ? `
+    <h2>Price over the last 60 days</h2>
+    <div class="card">${chart(series, best)}
+      <p class="muted small" style="margin:8px 0 0">Google's price history for ${niceDate(trendRow.depart_date)} to ${niceDate(trendRow.return_date)}, the cheapest dates right now.
+      The shaded band is the usual range for this trip.</p></div>` : daily.length >= 3 ? `
+    <h2>Lowest fare Flightwatch has seen, by day</h2>
+    <div class="card">${chart(daily.map((d) => [d.day, d.low]), best)}</div>` : ""}
+
+    <h2>Every date checked</h2>
+    <div class="card dates">
+      ${fares.map((f) => `<a class="daterow" href="${flightsUrl(origin, dest, f.depart, f.ret)}" target="_blank" rel="noopener">
+        <div><b>${niceDate(f.depart)}</b> <span class="muted">to ${niceDate(f.ret)}</span><div class="muted small">${who(f)}</div></div>
+        <div style="text-align:right"><b class="${f.sale ? "salecolor" : ""}">${money(f.price)}</b>
+          <div class="small ${f.sale ? "salecolor" : "muted"}">${f.pct == null ? "" : f.pct > 0 ? `${f.pct}% under` : f.pct === 0 ? "usual" : `${-f.pct}% over`}</div></div>
+      </a>`).join("")}
+    </div>
+    <div class="card" style="margin-top:22px;text-align:center">
+      <b>Want an email when this route goes on sale?</b>
+      <p class="muted small" style="margin:6px 0 12px">Flightwatch is free. It only emails you for big sales.</p>
+      <a class="btn" href="/#signup">Get free alerts</a>
+    </div>`;
+  return page(`${from} to ${to}: Flightwatch`, body, { nav });
+}
+
+function who(f) {
+  const a = f.carrier.length ? f.carrier.slice(0, 2).map(airlineName).join(" + ") : "Round trip";
+  const s = f.stops === 0 ? ", nonstop" : f.stops ? `, ${f.stops} stop${f.stops > 1 ? "s" : ""}` : "";
+  return `${a}${s}`;
+}
+
+// Same rules as flightwatch/trend.py
+function verdict(series, current) {
+  const prices = series.map((p) => p[1]);
+  if (prices.length < 10 || !current) return null;
+  const lo = Math.min(...prices);
+  const srt = [...prices].sort((a, b) => a - b);
+  const med = srt[Math.floor(srt.length / 2)], p25 = srt[Math.floor(srt.length / 4)];
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const recent = avg(prices.slice(-7));
+  const priorPts = prices.slice(-30, -7).length ? prices.slice(-30, -7) : prices.slice(0, -7);
+  const prior = priorPts.length ? avg(priorPts) : recent;
+  const m = (n) => money(Math.round(n));
+  if (current <= lo * 1.03) return { tone: "good", label: "Lowest in 60 days", detail: `${m(current)} is at or near the lowest price for this trip in the last 60 days. Good time to book.` };
+  if (current <= p25) return { tone: "good", label: "Good time to book", detail: `${m(current)} is cheaper than most of the last 60 days (usually around ${m(med)}).` };
+  if (recent > prior * 1.07) return { tone: "rising", label: "Prices rising", detail: `About ${m(prior)} before, ${m(recent)} this week. Waiting may cost more.` };
+  if (recent < prior * 0.93) return { tone: "wait", label: "Dropping lately", detail: `About ${m(prior)} before, ${m(recent)} this week. Could be worth waiting.` };
+  return { tone: "neutral", label: "Steady", detail: `About normal for this trip (usually around ${m(med)}). No rush either way.` };
+}
+
+function chart(series, best) {
+  const W = 640, H = 220, L = 44, R = 12, T = 12, B = 26;
+  const ps = series.map((p) => p[1]);
+  let lo = Math.min(...ps), hi = Math.max(...ps);
+  if (best?.rangeLow) { lo = Math.min(lo, best.rangeLow); hi = Math.max(hi, best.rangeHigh); }
+  const pad = Math.max(20, (hi - lo) * 0.1);
+  lo = Math.max(0, lo - pad); hi = hi + pad;
+  const x = (i) => L + (i * (W - L - R)) / Math.max(1, series.length - 1);
+  const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo || 1);
+  const path = series.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const area = `${path}L${x(series.length - 1).toFixed(1)},${H - B}L${L},${H - B}Z`;
+  const band = best?.rangeLow ? `<rect x="${L}" y="${y(best.rangeHigh).toFixed(1)}" width="${W - L - R}" height="${(y(best.rangeLow) - y(best.rangeHigh)).toFixed(1)}" class="band"/>` : "";
+  const typ = best?.typical ? `<line x1="${L}" x2="${W - R}" y1="${y(best.typical).toFixed(1)}" y2="${y(best.typical).toFixed(1)}" class="typ"/><text x="${W - R}" y="${(y(best.typical) - 5).toFixed(1)}" text-anchor="end" class="lbl">typical ${money(best.typical)}</text>` : "";
+  const ticks = [hi - pad, (hi + lo) / 2, lo + pad].map((v) => `<text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="lbl">${money(Math.round(v / 10) * 10)}</text><line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid"/>`).join("");
+  const lastI = series.length - 1;
+  const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Price history chart">
+    ${ticks}${band}${typ}
+    <path d="${area}" class="area"/><path d="${path}" class="line"/>
+    <circle cx="${x(lastI).toFixed(1)}" cy="${y(series[lastI][1]).toFixed(1)}" r="4.5" class="dot"/>
+    <text x="${L}" y="${H - 6}" class="lbl">${fmt(series[0][0])}</text>
+    <text x="${W - R}" y="${H - 6}" text-anchor="end" class="lbl">${fmt(series[lastI][0])} &middot; ${money(series[lastI][1])}</text>
+  </svg>`;
+}

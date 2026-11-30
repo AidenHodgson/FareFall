@@ -101,9 +101,25 @@ Sale alerts can start from the first run, since Google supplies each trip's typi
 
 ## The website
 
-- **`/`** is a public board of the best current fare on every route being watched, compared to Google's typical price. Filter by region and airline, sort by biggest discount or lowest price, and tap any fare to open those exact dates on Google Flights.
+- **`/`** is the landing page: what Flightwatch is, the best live deals, how it works, sign-up and FAQ.
+- **`/fares`** is a public board of the best current fare on every route being watched, compared to Google's typical price. Filter by region and airline, sort by biggest discount or lowest price.
+- **`/r/ATL-DUB`** is one route: the best deal now, a "book now or wait" call, Google's 60-day price chart for the cheapest dates, and every departure date checked with its own Google Flights link.
 - **`/u/<token>`** is each person's page: the best fares on their own routes at the top, then their alerts, airlines and routes (grouped by region).
 - **`/u/<token>/fares`** lists every route they watch, best fare first.
+
+## Sign-up
+
+People can join from the home page with a first name and email. They start with the starter routes plus any route packs they tick (beach, more of Europe, U.S. cities, farther away). The account stays off until they open the link in their welcome email, which also works as their login. Unconfirmed accounts are deleted after a week, and anyone who loses their link can have it emailed again.
+
+The website can't send email itself, so it queues the email and starts the **Send emails** workflow right away through a GitHub token stored as the Worker secret `GITHUB_TOKEN` (a fine-grained token limited to this repo with Actions: read and write). Every price check also empties the queue as a backup.
+
+Limits: home airports in `SIGNUP_ORIGINS`, 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
+
+## On-time checks
+
+GitHub's free schedule often runs late or skips runs, so the Worker has its own cron (every 3 hours, in `web/wrangler.toml`) that starts the check through the same token. GitHub's schedule stays on as a backup, and a check skips itself if another started in the last 100 minutes. The admin page shows the last trigger and has a "Run a price check now" button.
+
+Each run checks one trip length per route and rotates through the middle, shortest and longest length, so all three get covered every 9 hours without making a run longer. With more than 60 unique routes it checks every 14th day instead of every 10th.
 
 ## Airlines
 

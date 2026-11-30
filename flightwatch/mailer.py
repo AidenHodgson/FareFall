@@ -160,6 +160,11 @@ def _card(d):
         {'All sale dates' if len(dates) > 1 else 'Sale date'} &middot; tap one to open it</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{date_rows}</table>
     </td></tr>""" if dates else "")
+    tr = d.get("trend") or {}
+    tone = {"good": ("#0b6e4f", "#e6f4ee"), "rising": ("#b42318", "#fdecea"), "wait": ("#9a6700", "#fbf1d9")}.get(
+        tr.get("tone"), ("#16181d", "#f1efe9"))
+    trend_html = (f"<div style='margin-top:10px;padding:10px 12px;border-radius:10px;background:{tone[1]};font-size:14px'>"
+                  f"<b style='color:{tone[0]}'>{tr['label']}.</b> <span style='color:#16181d'>{tr['detail']}</span></div>") if tr else ""
     other = ("<div style='margin-top:6px;font-size:13px;color:#9a6700'>Your airline doesn't fly this "
              "route on these dates, so this is the best other option.</div>") if d.get("other_airline") else ""
     return f"""
@@ -183,6 +188,7 @@ def _card(d):
       {f'<span style="color:#6b7078">Sale fares on {share}{span_prices}</span>' if share else ''}
       {f'<br><span style="color:#6b7078">{rng}</span>' if rng else ''}
       {other}
+      {trend_html}
     </td></tr>
     {dates_html}
     <tr><td colspan="2" style="padding:14px 20px 20px">
@@ -204,6 +210,7 @@ def render(name, deals, manage_url=None):
             f"{city(d['origin'])} to {city(d['destination'])}: {_money(d['price'])}{off}\n"
             f"  {d.get('flight') or 'Round trip'}, {d.get('nights', '')} nights\n"
             f"  On sale: {d.get('window') or 'this date'} ({d.get('window_share', '')})\n"
+            + (f"  {d['trend']['label']}: {d['trend']['detail']}\n" if d.get('trend') else "")
             + "".join(f"  - {_nice_date(x['depart'])} to {_nice_date(x['return'])}: {_money(x['price'])}  {x['link']}\n"
                       for x in (d.get('dates') or [{'depart': d['depart'], 'return': d['return'], 'price': d['price'], 'link': d['link']}]))
         )
@@ -258,3 +265,48 @@ def render_setup(name, routes, manage_url=None):
         "so the first alerts can take a few days.</p>" + button
     )
     return subject, html, text
+
+
+def _shell(title, inner):
+    return f"""<!doctype html><html><body style="margin:0;background:#f6f5f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#16181d">
+<tr><td style="padding:0 4px 16px"><div style="font-size:15px;font-weight:700">&#9992;&#65039; Flightwatch</div>
+<div style="font-size:22px;font-weight:700;margin-top:14px">{title}</div></td></tr>
+<tr><td style="background:#fff;border:1px solid #e6e3dc;border-radius:14px;padding:20px;font-size:15px;line-height:1.55">{inner}</td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def _button(link, label):
+    return (f'<a href="{link}" style="display:inline-block;background:#0b6e4f;color:#fff;text-decoration:none;'
+            f'font-weight:700;font-size:16px;padding:13px 20px;border-radius:10px">{label}</a>')
+
+
+def render_welcome(name, link, routes, origin, site=""):
+    """Sent after someone signs up. Opening the link confirms the account."""
+    subject = "Confirm your Flightwatch account"
+    text = (f"Hi {name},\n\nThanks for signing up for Flightwatch, free alerts for big flight sales.\n\n"
+            f"Open this link to turn on your alerts. It's also your login, so keep it (and don't share it):\n{link}\n\n"
+            f"You start with {routes} routes from {city(origin)}. Flightwatch checks Google Flights several times a day "
+            "and only emails you when a fare is below its usual range, at least 30% under the typical price, and saves at least $150.\n\n"
+            "On your page you can remove routes, add your own, pick airlines, go nonstop only, and turn on a twice-a-week check-in email.\n\n"
+            "Didn't sign up? Ignore this and the account is deleted in a week.")
+    inner = (f"<p style='margin-top:0'>Hi {name}, thanks for signing up. Tap below to turn on your alerts.</p>"
+             f"<p>{_button(link, 'Confirm and open my page')}</p>"
+             "<p style='color:#6b7078;font-size:14px'>That link is also your login, so save this email and don't share it.</p>"
+             "<hr style='border:0;border-top:1px solid #eee;margin:18px 0'>"
+             f"<p><b>What happens next</b><br>You start with {routes} routes from {city(origin)}. Flightwatch checks Google Flights "
+             "several times a day and only emails you for big sales: below the usual range, at least 30% under the typical price, "
+             "and at least $150 saved. Each email shows when the sale runs and links every sale date.</p>"
+             "<p><b>Make it yours</b><br>Remove routes, add your own, pick your airlines, go nonstop only, or turn on the "
+             "Sunday and Wednesday check-in email.</p>"
+             "<p style='color:#6b7078;font-size:13px;margin-bottom:0'>Didn't sign up? Just ignore this. Unconfirmed accounts are deleted after a week.</p>")
+    return subject, _shell("You're almost set", inner), text
+
+
+def render_link(name, link):
+    subject = "Your Flightwatch link"
+    text = f"Hi {name},\n\nHere's your Flightwatch page. It's your login, so don't share it:\n{link}\n\nDidn't ask for this? You can ignore it."
+    inner = (f"<p style='margin-top:0'>Hi {name}, here's the link to your Flightwatch page.</p><p>{_button(link, 'Open my page')}</p>"
+             "<p style='color:#6b7078;font-size:13px;margin-bottom:0'>It's your login, so don't share it. Didn't ask for this? You can ignore it.</p>")
+    return subject, _shell("Your link", inner), text
