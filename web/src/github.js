@@ -10,6 +10,7 @@ export async function dispatch(env, workflow, inputs = {}) {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
       "User-Agent": "flightwatch-worker",
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({ ref: "main", inputs }),
   });
