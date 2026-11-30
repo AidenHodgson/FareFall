@@ -193,6 +193,7 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .daside .routes,.dmain .routes{margin:0}
 .calcard .cd{min-height:84px;padding:6px 8px}.calcard .cd .cp{font-size:15px}.cd .cto{font-size:11px;color:#c7d3d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .calcard .calhead span{padding-bottom:4px}
+.chip:has(span){border:0;padding:0;background:none}
 .cols{columns:3 300px;column-gap:16px}.cols.c2{columns:2 380px}
 .colitem{break-inside:avoid;margin:0 0 16px;display:block}.colitem h2{margin:0 0 6px;font-size:16px}
 .panel .card,.panel .routes{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;margin:10px 0 0;border-radius:0}

@@ -246,16 +246,30 @@ export async function weekendsPage(env, url, me) {
      WHERE w.origin = ? ORDER BY w.depart_date, w.price`).bind(origin, origin).all();
   const byFri = {};
   for (const r of results) (byFri[r.depart_date] ||= []).push(r);
+  const all = results;
+  const cheapest = [...all].sort((a, b) => a.price - b.price)[0];
+  const nonstop = [...all].filter((r) => r.stops === 0).sort((a, b) => a.price - b.price)[0];
+  const under200 = all.filter((r) => r.price < 200);
+  const most = Object.entries(byFri).sort((a, b) => b[1].length - a[1].length)[0];
+  const tile = (k, v, n) => `<div class="glass panel"><div class="small muted">${k}</div><div style="font-size:22px;font-weight:800;margin-top:2px">${v}</div><div class="small muted">${n}</div></div>`;
   const body = `
-    <h1>Weekend trips</h1>
-    <p class="lede">Leave Friday, back Sunday. The latest price Seatdip found for each weekend from ${esc(CITY[origin] || origin)}.</p>
-    ${list.length > 1 ? `<form method="get" class="filters"><select name="from" onchange="this.form.submit()">${list.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select></form>` : ""}
-    ${Object.keys(byFri).length ? Object.entries(byFri).map(([fri, l]) => `<h2>${niceDate(fri)} to ${niceDate(addDays(fri, 2))}</h2>
-      <div class="card dates">${l.slice(0, 10).map((r) => `<a class="daterow" href="${flightsUrl(origin, r.destination, r.depart_date, r.return_date)}" target="_blank" rel="noopener">
-        <div><b>${esc(CITY[r.destination] || r.destination)}</b><div class="muted small">${r.airline ? esc(r.airline.split(",").slice(0, 2).map(airlineName).join(" + ")) : "Round trip"}${r.stops === 0 ? ", nonstop" : ""}</div></div>
-        <div style="text-align:right"><b>${money(r.price)}</b>${r.typical && r.typical > r.price ? `<div class="small muted">usually ${money(r.typical)}</div>` : ""}</div></a>`).join("")}</div>`).join("")
+    <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="row between">
+      <div><div class="small muted">Weekends &middot; leave Friday, back Sunday &middot; from ${esc(CITY[origin] || origin)}</div>
+      <h1 style="font-size:24px;margin:4px 0 0">${all.length ? `${all.length} weekend trips priced over the next ${Object.keys(byFri).length} weekends.${cheapest ? ` ${esc(CITY[cheapest.destination] || cheapest.destination)} on ${niceDate(cheapest.depart_date)} is the cheapest at ${money(cheapest.price)}.` : ""}` : "Weekend prices start filling in with the next few checks."}</h1></div>
+      ${list.length > 1 ? `<form method="get"><select name="from" onchange="this.form.submit()" style="width:auto">${list.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select></form>` : ""}</div></section>
+    ${all.length ? `<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px">
+      ${cheapest ? tile("Cheapest weekend", money(cheapest.price), `${esc(CITY[cheapest.destination] || cheapest.destination)}, ${niceDate(cheapest.depart_date)}`) : ""}
+      ${nonstop ? tile("Best nonstop", money(nonstop.price), `${esc(CITY[nonstop.destination] || nonstop.destination)}, ${niceDate(nonstop.depart_date)}`) : ""}
+      ${tile("Under $200", `${under200.length} trip${under200.length === 1 ? "" : "s"}`, esc([...new Set(under200.map((r) => CITY[r.destination] || r.destination))].slice(0, 4).join(", ") || "None this time"))}
+      ${most ? tile("Most options", `${most[1].length} trips`, `${niceDate(most[0])} to ${niceDate(addDays(most[0], 2))}`) : ""}
+    </div>
+    <p class="muted small" style="margin:0 6px 10px">Weekend fares usually run above a route's typical price, so each one shows how it compares.</p>
+    <div class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${Object.entries(byFri).map(([fri, l]) => `<section class="glass panel"><h2>${niceDate(fri)} to ${niceDate(addDays(fri, 2))}</h2>
+      ${l.slice(0, 6).map((r) => `<a class="li" style="text-decoration:none;color:inherit;align-items:center" href="${flightsUrl(origin, r.destination, r.depart_date, r.return_date)}" target="_blank" rel="noopener">
+        <span><b>${esc(CITY[r.destination] || r.destination)}</b><br><span class="small muted">${r.airline ? esc(r.airline.split(",").slice(0, 2).map(airlineName).join(" + ")) : "Round trip"} &middot; ${r.stops === 0 ? "Nonstop" : r.stops ? `${r.stops} stop` : "Round trip"}</span></span>
+        <span style="text-align:right;white-space:nowrap"><b class="${r.typical && r.price <= r.typical ? "salecolor" : ""}">${money(r.price)}</b><br><span class="small muted">${r.typical ? (r.price <= r.typical ? "at or under typical" : `+${Math.round((100 * (r.price - r.typical)) / r.typical)}% vs typical`) : ""}</span></span></a>`).join("")}</section>`).join("")}</div>`
       : `<div class="card empty muted">Weekend prices start filling in with the next few checks. Seatdip looks at a handful of weekends every hour.</div>`}`;
-  return page("Weekend trips: Seatdip", body, { me, active: "calendar", description: "Cheap Friday to Sunday round trips, checked every hour." });
+  return page("Weekend trips: Seatdip", body, { me, wide: true, active: "weekends", description: "Cheap Friday to Sunday round trips, checked every hour." });
 }
 
 export { regionOf };

@@ -121,7 +121,7 @@ export async function finderPage(env, url, me) {
   const orderedBreaks = p.school ? [...breakOpts.filter(([v]) => v.startsWith(`b:${p.school}:`)), ...breakOpts.filter(([v]) => !v.startsWith(`b:${p.school}:`))] : breakOpts;
   const sent = url.searchParams.get("queued");
   const form = `
-    <form method="get" action="/finder" class="card stack finder">
+    <form method="get" action="/finder" class="glass panel stack finder">
       <div><b>What's the vibe?</b> <span class="muted small">Pick any</span>
         <div class="chips">${Object.entries(VIBES).map(([k, n]) => `<label class="chip"><input type="checkbox" name="vibe" value="${k}"${p.vibes.includes(k) ? " checked" : ""}><span>${esc(n)}</span></label>`).join("")}</div></div>
       <div class="row">
@@ -150,7 +150,7 @@ export async function finderPage(env, url, me) {
     const list = await findTrips(env, p);
     const unpriced = list.filter((x) => x.status !== "real").slice(0, 8);
     results = `
-      <h2>Best matches for ${esc(p.label)}</h2>
+      <h2 style="margin-top:0">Best matches for ${esc(p.label)}</h2>
       <p class="muted small" style="margin-top:-4px">Ranked by vibe, typical weather for those dates and price. Green prices are real round trips from the last 3 days.</p>
       ${list.length ? `<div class="stack">${list.map((x) => {
         const name = CITY[x.code] || x.code;
@@ -175,12 +175,17 @@ export async function finderPage(env, url, me) {
           <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true"><button>Price these and email me</button>`}
       </form>` : ""}`;
   }
+  const how = `<section class="glass panel"><h2>How it picks</h2><p class="small" style="margin:0;color:#c7d3d9;line-height:1.6">Places are tagged by vibe, with typical weather for your dates from past years. Green prices are real round trips Seatdip checked in the last 3 days. Anything not priced yet can be checked for you and emailed.</p></section>
+    <section class="glass panel"><h2>Good to know</h2><div class="li"><span>School needed?</span><b>No, pick any dates</b></div><div class="li"><span>Results by email</span><b>Usually a few minutes</b></div><div class="li"><span>Places</span><b>${Object.keys(PLACES).length}</b></div></section>`;
   const body = `
     ${sent ? `<div class="note">Searching now. Results usually land in your inbox within a few minutes.</div>` : ""}
-    <h1>Trip finder</h1>
-    <p class="lede">Flexible on where? Tell Seatdip the vibe, when and your budget, and it ranks places by weather and real prices.</p>
-    ${form}${results}`;
-  return page("Trip finder: Seatdip", body, { me, active: "finder", description: "Flexible on where you go? Pick a vibe, dates and budget and find the trips that fit." });
+    <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="small muted">Trip finder &middot; for when you know the feel, not the place</div>
+      <h1 style="font-size:24px;margin:4px 0 0">Tell Seatdip the kind of trip you want and when, and it ranks every place that fits by weather and real prices.</h1></section>
+    <div class="dash">
+      <aside class="daside" style="max-width:440px">${form}</aside>
+      <div class="dmain">${results ? `<section class="glass panel">${results}</section>` : how}</div>
+    </div>`;
+  return page("Trip finder: Seatdip", body, { me, wide: true, active: "finder", description: "Flexible on where you go? Pick a vibe, dates and budget and find the trips that fit." });
 }
 
 export async function finderCheck(request, env, ctx, me, form) {
