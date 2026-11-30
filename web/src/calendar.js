@@ -217,7 +217,7 @@ export function breaksIndex(me) {
     ${SCHOOL_KEYS.map((k) => `<h2>${esc(SCHOOLS[k].full)}</h2><div class="stack">${breaksFor(k, today).map((b) =>
       `<a class="card row between nowrap" style="margin:0;text-decoration:none;color:var(--ink)" href="/breaks/${k}/${b.key}">
         <div><b>${esc(b.name)}</b><div class="muted small">${niceDate(b.start)} to ${niceDate(b.end)}${b.approx ? " (estimated)" : ""}</div></div><span class="muted">&rsaquo;</span></a>`).join("")}</div>`).join("")}
-    <p class="muted small" style="margin-top:20px">Want another school? It's one line in <a href="https://github.com/AidenHodgson/FareFall/blob/main/data/schools.json">schools.json</a>.</p>`;
+    <p class="muted small" style="margin-top:20px">Want another school? It's one line in <a href="https://github.com/AidenHodgson/Seatdip/blob/main/data/schools.json">schools.json</a>.</p>`;
   return page("School breaks: Seatdip", body, { me, active: "calendar", description: "Flights that fit UGA, Georgia Southern, Kennesaw State, Samford and Virginia Tech breaks." });
 }
 
