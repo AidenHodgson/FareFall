@@ -9,11 +9,13 @@
 //   POST /api/v1/devices/remove {token}
 //   GET  /api/v1/home | settings | map         (signed in) home screen, settings and route map data
 //   GET  /api/v1/weekends?from=ATL  /calendar/day?from=ATL&day=2027-03-04  /finder?vibe=beach&when=m:2027-03
+//   POST /api/v1/chat {messages}              (signed in) Ask Seatdip, once ANTHROPIC_API_KEY is set
 //   POST /api/v1/action/<name>  {...}           (signed in) the website's form actions, as JSON
 import { bestPerRoute, latestRows, sortFares } from "./board.js";
 import { CITY, airlineName } from "./data.js";
 import { bookOrWait, trueCost } from "./cost.js";
 import { checkCode, sendCode } from "./auth.js";
+import { chatApi, chatEnabled } from "./chat.js";
 import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
 import { AIRLINES, NEARBY, NEARBY_SAVINGS, PACKS, SIGNUP_ORIGINS } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
@@ -41,6 +43,8 @@ export async function api(request, env, ctx, parts) {
   if (method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST" } });
   const url = new URL(request.url);
   const p = parts.slice(2).join("/");
+  // Chat reads its own body, so it goes before the body is parsed below
+  if (p === "chat" && method === "POST") return chatApi(request, env, await bearer(request, env));
   const body = method === "POST" ? await request.json().catch(() => ({})) : {};
 
   if (p === "deals" && method === "GET") {
@@ -126,7 +130,7 @@ export async function api(request, env, ctx, parts) {
   }
   if (p === "home" && method === "GET") {
     const h = await homeData(env, user);
-    return json({ ...h, name: user.name, alerts_on: !!user.active, top: h.top.map(fareOut) });
+    return json({ ...h, name: user.name, alerts_on: !!user.active, chat_on: chatEnabled(env), top: h.top.map(fareOut) });
   }
   if (p === "settings" && method === "GET") {
     const home = await env.DB.prepare("SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1").bind(user.id).first();

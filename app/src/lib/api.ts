@@ -22,7 +22,7 @@ export type Me = {
   budgets: { id: number; origin: string; max_price: number; region: string; months_ahead: number }[];
 };
 export type Home = {
-  name: string; alerts_on: boolean; home: string; home_city: string; checkedAt: string | null; routes: number; sales: number; fares: number; top: Fare[];
+  name: string; alerts_on: boolean; chat_on: boolean; home: string; home_city: string; checkedAt: string | null; routes: number; sales: number; fares: number; top: Fare[];
   weekends: { city: string; destination: string; depart: string; price: number; typical: number | null }[];
   tips: { city: string; price: number; depart: string; instead: string }[];
   coming: { date: string; end?: string; name: string }[];
@@ -69,6 +69,7 @@ export const api = {
   home: () => call<Home>("home"),
   settings: () => call<Settings>("settings"),
   map: () => call<MapData>("map"),
+  chat: (messages: { role: "user" | "assistant"; content: string }[]) => post<{ reply?: string; error?: string }>("chat", { messages }),
   act: (action: string, body: object = {}) => post<{ ok: boolean; message: string }>(`action/${action}`, body),
   sendCode: (email: string) => post<{ ok: boolean }>("auth/code", { email }),
   verify: (email: string, code: string) => post<{ token: string; name: string }>("auth/verify", { email, code }),

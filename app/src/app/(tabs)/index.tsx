@@ -58,6 +58,11 @@ function Dashboard() {
         <H2>Worth knowing</H2>
         {h.tips.map((t, i) => <Row key={i} left={<T>{t.city} drops to <B>{money(t.price)}</B> if you leave {shortDate(t.depart)} instead of {shortDate(t.instead)}.</T>} />)}
       </Glass> : null}
+      {h?.chat_on ? <Glass onPress={() => router.push("/chat")} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingRight: 10, borderRadius: 99 }}>
+        <View style={{ width: 18, height: 18, borderRadius: 99, backgroundColor: c.sale }} />
+        <Muted style={{ flex: 1, fontSize: 14 }}>Ask Seatdip anything</Muted>
+        <View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 99, backgroundColor: c.btn }}><B style={{ color: c.btnInk, fontSize: 13 }}>Ask</B></View>
+      </Glass> : null}
       <Glass onPress={() => router.push("/finder")}>
         <H2 right={<Muted>Open ›</Muted>}>Trip finder</H2>
         <Muted style={{ fontSize: 14 }}>Know the feel, not the place? Pick a vibe and dates.</Muted>
