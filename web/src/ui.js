@@ -109,7 +109,20 @@ ${bare ? "" : `<header class="mtop glass">${logo}
   Prices from Google Flights. Fares change fast, so check before you book. Free and
   open source on <a href="https://github.com/AidenHodgson/Seatdip">GitHub</a>. <a href="/privacy">Privacy</a> &middot; <a href="/how">How it works</a></footer>
 </div></div>
-<script>document.addEventListener("click",function(e){document.querySelectorAll("details.menu,details.more").forEach(function(m){if(m.open&&!m.contains(e.target))m.open=false})});</script>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>(function(){document.documentElement.classList.add("js");
+var T=document.getElementById("toast"),tt;
+window.sdToast=function(m,bad){T.textContent=m;T.className="toast show"+(bad?" bad":"");clearTimeout(tt);tt=setTimeout(function(){T.className="toast"},3600)};
+function msgOf(u){try{return new URL(u).searchParams.get("m")}catch(e){return null}}
+window.sdPost=function(form,sub){var url=(sub&&sub.getAttribute("formaction"))||form.getAttribute("action");
+  return fetch(url,{method:"POST",body:sub?new FormData(form,sub):new FormData(form),credentials:"same-origin"}).then(function(r){if(!r.ok)throw new Error(r.status);return msgOf(r.url)||"Saved"})};
+window.sdRefresh=function(){return fetch(location.pathname+location.search,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){
+  var d=new DOMParser().parseFromString(h,"text/html");document.querySelectorAll("[data-live]").forEach(function(el){var n=d.querySelector('[data-live="'+el.dataset.live+'"]');if(n)el.innerHTML=n.innerHTML});
+  document.dispatchEvent(new CustomEvent("sd:refreshed",{detail:h}))})};
+document.addEventListener("submit",function(e){var f=e.target;if(!f.matches("form[data-ajax]"))return;e.preventDefault();var b=e.submitter;if(b)b.disabled=true;
+  sdPost(f,b).then(function(m){sdToast(m);if(f.hasAttribute("data-reset"))f.reset();return sdRefresh()}).catch(function(){sdToast("Couldn't save. Try again.",1)}).then(function(){if(b)b.disabled=false})});
+var u=new URL(location.href),m=u.searchParams.get("m");if(m){sdToast(m);u.searchParams.delete("m");history.replaceState(null,"",u.pathname+(u.search||""))}})();
+document.addEventListener("click",function(e){document.querySelectorAll("details.menu,details.more").forEach(function(m){if(m.open&&!m.contains(e.target))m.open=false})});</script>
 </body></html>`,
     { status, headers: { "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer", ...headers } });
 }
@@ -222,6 +235,12 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .seg label{flex:1;flex-direction:row;color:var(--ink);font-size:13px}.seg input{position:absolute;opacity:0}
 .seg span{flex:1;text-align:center;padding:7px 10px;border-radius:99px;cursor:pointer}.seg input:checked+span{background:#eef3f5;color:#0f171d}
 .danger-zone{margin-top:12px}
+.js .note.flash{display:none}
+.js form[data-dirty] .savebtn{display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:100;padding:11px 18px;border-radius:99px;background:rgba(14,21,28,.96);border:1px solid rgba(159,227,196,.4);color:#eef3f5;font-weight:600;font-size:14px;box-shadow:0 14px 40px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;max-width:min(560px,90vw);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{border-color:rgba(242,155,155,.5)}
+.savebar{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:90;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;border-radius:99px;background:rgba(14,21,28,.96);border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 40px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;font-weight:600;font-size:14px}
+.savebar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}.savebar.show~.toast,.savebar.show+.toast{bottom:84px}
 @media (max-height:700px) and (min-width:1001px){.setgrid{gap:12px}.setcol{gap:12px}.setcol .panel{padding:12px 16px}.setcol .li{padding:5px 0;font-size:13px}.setcol h2{margin-bottom:4px;font-size:15px}
   .setcol .tick span{padding:5px 10px;font-size:12px}.setcol .ticks{gap:5px}.setpage-head{padding:12px 20px!important;margin-bottom:12px!important}.setpage-head h1{font-size:19px!important}}.danger-zone summary{cursor:pointer}
 .setcol select{min-width:0}

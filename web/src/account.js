@@ -24,11 +24,11 @@ function panels(body, cols = 3) {
   const i = body.indexOf("<h2");
   const head = body.slice(0, i), rest = body.slice(i);
   const chunks = rest.split(/(?=<h2[ >])/).filter((c) => c.trim());
-  return `${head}<div class="cols c${cols}">${chunks.map((c) => `<section class="glass panel colitem">${c}</section>`).join("")}</div>`;
+  return `${head}<div class="cols c${cols}" data-live="cols">${chunks.map((c) => `<section class="glass panel colitem">${c}</section>`).join("")}</div>`;
 }
 
 function shell(user, base, on, title, body, msg, wide = false) {
-  return page(title, `${msg ? `<div class="note">${esc(msg)}</div>` : ""}${body}`,
+  return page(title, `${msg ? `<div class="note flash">${esc(msg)}</div>` : ""}${body}`,
     { me: user, active: `you-${on}`, wide: wide || on === "fares" });
 }
 
@@ -143,7 +143,7 @@ export async function accountHome(env, user, base, msg) {
       .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();</script>
   </section>` : ""}
   </div>`;
-  return page("Your Seatdip", `${msg ? `<div class="note">${esc(msg)}</div>` : ""}${body}`, { me: user, active: "you-home", wide: true, fit: true });
+  return page("Your Seatdip", `${msg ? `<div class="note flash">${esc(msg)}</div>` : ""}${body}`, { me: user, active: "you-home", wide: true, fit: true });
 }
 
 export async function accountFares(env, user, base, url, msg) {
@@ -195,7 +195,7 @@ export async function accountRoutes(env, user, base, msg, tab = "list") {
       return { c, n: CITY[c] || EXTRA_NAMES[c] || c, lat, lon, w: w ? w.id : 0, a: w ? w.active : 0, nights: w ? `${w.min_nights} to ${w.max_nights}` : "", p: f ? f.price : 0, s: f && f.sale ? 1 : 0 };
     });
     const hc = coords[home] || MAP_EXTRA.ATL;
-    const body = `${head}
+    const body = `<div data-live="head">${head}</div>
     <section class="glass" style="border-radius:26px;padding:8px;position:relative">
       <div id="map" style="height:min(72vh,640px);border-radius:20px;overflow:hidden;background:#0b1218"></div>
       <div class="maplegend"><span><i style="background:#f6a46b"></i>Home</span><span><i style="background:#9fe3c4"></i>Watching</span><span><i style="background:#c7d3d9"></i>Tap to add</span></div>
@@ -230,19 +230,25 @@ export async function accountRoutes(env, user, base, msg, tab = "list") {
             (p.w?'<button data-del="'+p.w+'" class="ghost small">Stop watching</button> <a class="small" href="/r/'+HOME.c+'-'+esc(p.c)+'">Prices &rsaquo;</a>':'<button data-add="'+esc(p.c)+'" class="small">Watch from '+HOME.c+'</button>')+'</div>';
           new maplibregl.Popup({closeButton:true,maxWidth:"260px"}).setLngLat(e.features[0].geometry.coordinates).setHTML(html).addTo(map)});
       });
-      document.addEventListener("click",function(e){var t=e.target,f=document.getElementById("mapform");
-        if(t.dataset&&t.dataset.add){document.getElementById("mf-dest").value=t.dataset.add;f.action=BASE+"/add";f.submit()}
-        if(t.dataset&&t.dataset.del){f.action=BASE+"/watch/"+t.dataset.del+"/delete";f.submit()}});
+      function fcPts(){return{type:"FeatureCollection",features:PTS.map(function(p){return{type:"Feature",properties:p,geometry:{type:"Point",coordinates:[p.lon,p.lat]}}})}}
+      function fcArcs(){return{type:"FeatureCollection",features:PTS.filter(function(p){return p.w&&p.a}).map(function(p){return{type:"Feature",properties:{c:p.c},geometry:{type:"LineString",coordinates:arc(h,[p.lon,p.lat])}}})}}
+      document.addEventListener("sd:refreshed",function(e){var m=(e.detail||"").match(/var PTS=(\\[[\\s\\S]*?\\]), HOME=/);if(!m)return;try{PTS=JSON.parse(m[1])}catch(x){return}
+        if(map.getSource("pts"))map.getSource("pts").setData(fcPts());if(map.getSource("arcs"))map.getSource("arcs").setData(fcArcs())});
+      document.addEventListener("click",function(e){var t=e.target,f=document.getElementById("mapform");if(!t.dataset||!(t.dataset.add||t.dataset.del))return;
+        t.disabled=true;t.textContent=t.dataset.add?"Adding...":"Removing...";
+        if(t.dataset.add)document.getElementById("mf-dest").value=t.dataset.add;
+        f.action=t.dataset.add?BASE+"/add":BASE+"/watch/"+t.dataset.del+"/delete";
+        sdPost(f).then(function(m){sdToast(m);document.querySelectorAll(".maplibregl-popup").forEach(function(p){p.remove()});return sdRefresh()}).catch(function(){sdToast("Couldn't save. Try again.",1);t.disabled=false})});
     })();
     </script>`;
     return shell(user, base, "routes", "Route map", body, msg, true);
   }
-  const body = `${head}
-    <div class="dash"><div class="dmain">
+  const body = `<div data-live="head">${head}</div>
+    <div class="dash"><div class="dmain" data-live="routes">
     ${routesList(watches, base, lowBy)}
     </div><aside class="daside">
     <section class="glass panel" id="add"><h2>Add an airport</h2>
-    <form method="post" action="${base}/add" class="stack">
+    <form data-ajax data-reset method="post" action="${base}/add" class="stack">
       <input type="hidden" name="back" value="routes">
       <div class="row">
         <label style="max-width:96px">From <input name="origin" list="airports" value="${esc(home)}" required maxlength="3" class="code"></label>
@@ -254,7 +260,7 @@ export async function accountRoutes(env, user, base, msg, tab = "list") {
     </form></section>
     <section class="glass panel"><h2>Route packs</h2>
     <p class="muted small" style="margin:0 0 8px">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
-    <div class="stack">
+    <div class="stack" data-live="packs">
       ${packCard(base, "starter", "Starter routes", `${DEFAULT_ROUTES.length} popular trips to Europe, Canada and Asia`, DEFAULT_ROUTES.map(([d]) => d), watches)}
       ${Object.entries(PACKS).map(([k, pk]) => packCard(base, k, pk.name, pk.blurb, pk.dests, watches)).join("")}
     </div></section>
@@ -276,14 +282,14 @@ export async function accountTrips(env, user, base, msg) {
     return `<div class="toggle"><div><b>${esc(CITY[t.origin] || t.origin)} to ${esc(CITY[t.destination] || t.destination)}</b>
       <div class="muted small">${niceDate(t.depart_date)} to ${niceDate(t.return_date)}${t.airline ? ` &middot; ${esc(airlineName(t.airline))}` : ""} &middot; paid ${money(t.price_paid)}</div>
       <div class="small ${diff > 0 ? "salecolor" : "muted"}">${t.last_price == null ? "First check within a few hours" : diff > 0 ? `Now ${money(t.last_price)}, ${money(diff)} less than you paid` : `Now ${money(t.last_price)}`}${t.last_checked ? ` &middot; checked ${ago(t.last_checked)}` : ""}</div></div>
-      <form method="post" action="${base}/booking/${t.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div>`;
+      <form data-ajax data-reset method="post" action="${base}/booking/${t.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div>`;
   };
   const body = `
     <h1>Trips</h1>
     <h2>Booked trips</h2>
     <p class="muted small" style="margin-top:-4px">Already bought a ticket? Add it and Seatdip re-checks the price every few hours. If it drops, you get an email: many fares let you rebook and keep the difference as a credit.</p>
     <div class="card">${trips.filter((t) => t.return_date >= today).map(tripRow).join("") || `<p class="muted" style="margin:0">No trips yet.</p>`}</div>
-    <form method="post" action="${base}/booking-add" class="card stack">
+    <form data-ajax data-reset method="post" action="${base}/booking-add" class="card stack">
       <input type="hidden" name="back" value="trips">
       <div class="row">
         <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
@@ -306,8 +312,8 @@ export async function accountTrips(env, user, base, msg) {
     <div class="card">${budgets.map((b) => `<div class="toggle"><div><b>Anywhere under ${money(b.max_price)}</b>
       <div class="muted small">From ${esc(CITY[b.origin] || b.origin)} &middot; ${b.region === "any" ? "any region" : esc((REGIONS.find(([k]) => k === b.region) || [0, b.region])[1])} &middot; next ${b.months_ahead} months</div></div>
       <div class="row nowrap"><a class="btn ghost small" href="/anywhere?from=${b.origin}&max=${b.max_price}${b.region !== "any" ? `&region=${b.region}` : ""}">See now</a>
-      <form method="post" action="${base}/budget/${b.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div></div>`).join("") || `<p class="muted" style="margin:0">None yet.</p>`}</div>
-    <form method="post" action="${base}/budget-add" class="card stack">
+      <form data-ajax data-reset method="post" action="${base}/budget/${b.id}/delete"><input type="hidden" name="back" value="trips"><button class="ghost small">Remove</button></form></div></div>`).join("") || `<p class="muted" style="margin:0">None yet.</p>`}</div>
+    <form data-ajax data-reset method="post" action="${base}/budget-add" class="card stack">
       <input type="hidden" name="back" value="trips">
       <div class="row">
         <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
@@ -335,7 +341,7 @@ export async function accountSettings(env, user, base, msg) {
   const mode = user.airline_mode || "prefer";
   const since = user.created_at ? new Date(user.created_at.replace(" ", "T") + "Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
   const hid = `<input type="hidden" name="back" value="settings">`;
-  const sw = (on, action, label, sub) => `<form method="post" action="${base}/${action}" class="li setrow">${hid}
+  const sw = (on, action, label, sub) => `<form data-ajax method="post" action="${base}/${action}" class="li setrow">${hid}
       <span><b>${label}</b><br><span class="small muted">${sub}</span></span>
       <button class="switch${on ? " on" : ""}" aria-label="${on ? "Turn off" : "Turn on"} ${label}"><i></i></button></form>`;
   const tick = (name, value, on, text, extra = "") => `<label class="tick"><input type="checkbox" name="${name}" value="${value}"${on ? " checked" : ""}><span>${text}${extra ? ` <small>${extra}</small>` : ""}</span></label>`;
@@ -344,7 +350,7 @@ export async function accountSettings(env, user, base, msg) {
       <div class="small muted">Settings &middot; signed in as ${esc(user.email)}</div>
       <h1 style="font-size:24px;margin:4px 0 0">Your account, where you fly from, and how Seatdip reaches you.</h1>
     </section>
-    <div class="setgrid">
+    <div class="setgrid" data-live="settings">
       <div class="setcol">
         <section class="glass panel"><h2>Account</h2>
           <div class="li"><span class="muted">Name</span><b>${esc(user.name)}</b></div>
@@ -368,21 +374,21 @@ export async function accountSettings(env, user, base, msg) {
       </div>
       <div class="setcol">
         <section class="glass panel"><h2>Home airport</h2>
-          <form method="post" action="${base}/home" class="row nowrap" style="gap:8px">${hid}
+          <form data-dirty method="post" action="${base}/home" class="row nowrap" style="gap:8px">${hid}
             <select name="origin" aria-label="Home airport">${options.map((c) => `<option value="${c}"${c === cur ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select>
-            <button class="small">Save</button></form>
+            <button class="small savebtn">Save</button></form>
           <div class="small muted" style="margin-top:8px">Moves your ${home?.n || 0} routes to the new airport.</div>
         </section>
         <section class="glass panel" id="nearby"><h2>Nearby airports</h2>
-          ${near.length ? `<form method="post" action="${base}/nearby" class="stack" style="gap:10px">${hid}
+          ${near.length ? `<form data-dirty method="post" action="${base}/nearby" class="stack" style="gap:10px">${hid}
             <div class="small muted">Also check these. You only hear about one when it beats ${esc(CITY[cur] || cur)} by:</div>
             <div class="ticks">${near.map(([c, h]) => tick("airport", c, chosenNear.has(c), esc(CITY[c] || c), `${h}h`)).join("")}</div>
-            <div class="row nowrap" style="gap:8px"><select name="savings" aria-label="Minimum savings">${NEARBY_SAVINGS.map((v) => `<option value="${v}"${v === (user.nearby_savings || 150) ? " selected" : ""}>$${v} or more cheaper</option>`).join("")}</select><button class="small">Save</button></div>
+            <div class="row nowrap" style="gap:8px"><select name="savings" aria-label="Minimum savings">${NEARBY_SAVINGS.map((v) => `<option value="${v}"${v === (user.nearby_savings || 150) ? " selected" : ""}>$${v} or more cheaper</option>`).join("")}</select><button class="small savebtn">Save</button></div>
           </form>` : `<div class="small muted">No nearby airports listed for ${esc(CITY[cur] || cur)} yet.</div>`}
         </section>
         <section class="glass panel grow" id="school"><h2>School <span class="muted small" style="font-weight:500">optional</span></h2>
-          <form method="post" action="${base}/school" class="stack" style="gap:10px">${hid}
-            <div class="row nowrap" style="gap:8px">${schoolSelect("school", user.school || "")}<button class="small">Save</button></div>
+          <form data-dirty method="post" action="${base}/school" class="stack" style="gap:10px">${hid}
+            <div class="row nowrap" style="gap:8px">${schoolSelect("school", user.school || "")}<button class="small savebtn">Save</button></div>
             <label class="inline small"><input type="checkbox" name="breaks_only" value="1"${user.breaks_only ? " checked" : ""}> Only email me about trips that fit my breaks</label>
             <div class="small muted">Adds your break dates to the calendar.</div>
           </form>
@@ -390,15 +396,25 @@ export async function accountSettings(env, user, base, msg) {
       </div>
       <div class="setcol">
         <section class="glass panel grow" id="airlines"><h2>Airlines</h2>
-          <form method="post" action="${base}/airlines" class="stack" style="gap:12px">${hid}
+          <form data-dirty method="post" action="${base}/airlines" class="stack" style="gap:12px">${hid}
             <div class="small muted">Pick the ones you'd fly, or none for any airline. Partners count too.</div>
             <div class="ticks">${AIRLINES.map(([c, n]) => tick("airline", c, wanted.has(c), esc(n))).join("")}</div>
             <div class="seg"><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label></div>
-            <button>Save airlines</button>
+            <button class="savebtn">Save airlines</button>
           </form>
         </section>
       </div>
-    </div>`;
+    </div>
+    <div id="savebar" class="savebar" role="region" aria-label="Unsaved changes"><span>You have unsaved changes</span><button type="button" class="ghost small" id="sb-discard">Discard</button><button type="button" class="small" id="sb-save">Save changes</button></div>
+    <script>(function(){var bar=document.getElementById("savebar"),dirty=new Set();
+      function mark(e){var f=e.target.closest&&e.target.closest("form[data-dirty]");if(!f)return;dirty.add(f);bar.classList.add("show")}
+      document.addEventListener("input",mark);document.addEventListener("change",mark);
+      document.addEventListener("submit",function(e){if(e.target.matches("form[data-dirty]")){e.preventDefault();document.getElementById("sb-save").click()}});
+      document.getElementById("sb-discard").onclick=function(){dirty.forEach(function(f){f.reset()});dirty.clear();bar.classList.remove("show")};
+      document.getElementById("sb-save").onclick=function(){var btn=this,list=Array.from(dirty);if(!list.length)return;btn.disabled=true;
+        list.reduce(function(p,f){return p.then(function(){return sdPost(f)})},Promise.resolve()).then(function(m){dirty.clear();bar.classList.remove("show");sdToast(list.length>1?"Changes saved":m);return sdRefresh()})
+        .catch(function(){sdToast("Couldn't save. Try again.",1)}).then(function(){btn.disabled=false})};
+      window.addEventListener("beforeunload",function(e){if(dirty.size){e.preventDefault();e.returnValue=""}});})();</script>`;
   return shell(user, base, "settings", "Settings", body, msg, true);
 }
 
@@ -448,7 +464,7 @@ function airlineForm(user, base, wanted) {
 function packCard(base, key, name, blurb, dests, watches) {
   const have = new Set(watches.map((w) => w.destination));
   const missing = dests.filter((d) => !have.has(d)).length;
-  return `<form method="post" action="${base}/pack/${key}" class="card row between nowrap" style="margin:0">
+  return `<form data-ajax method="post" action="${base}/pack/${key}" class="card row between nowrap" style="margin:0">
     <input type="hidden" name="back" value="routes">
     <div><b>${esc(name)}</b><div class="muted small">${esc(blurb)}</div>
       <div class="small" style="margin-top:2px">${dests.slice(0, 6).map((d) => esc(CITY[d] || d)).join(", ")}${dests.length > 6 ? ` +${dests.length - 6}` : ""}</div></div>
@@ -470,7 +486,7 @@ function routesList(watches, base, lowBy) {
         <summary><div><b>${esc(CITY[w.destination] || w.destination)}</b> <span class="muted small">${w.destination}</span>
           <div class="muted small">${w.origin !== DEFAULT_ORIGIN ? `from ${w.origin}, ` : ""}${CABIN_NAMES[w.cabin] || w.cabin}, ${w.min_nights}-${w.max_nights} nights${w.max_stops === 0 ? ", nonstop" : w.max_stops === 1 ? ", 1 stop max" : ""}, next ${w.months_ahead} mo${w.active ? "" : " &middot; paused"}</div></div>
           <div class="row nowrap">${f ? `<span class="${f.sale ? "badge sale" : "muted small"}">${money(f.price)}</span>` : ""}<span class="chev">&rsaquo;</span></div></summary>
-        <form method="post" action="${base}/watch/${w.id}" class="stack">
+        <form data-ajax method="post" action="${base}/watch/${w.id}" class="stack">
           <input type="hidden" name="back" value="routes">
           <a class="small" href="/r/${w.origin}-${w.destination}">Price history and every date for this route &rsaquo;</a>
           ${optionFields(w)}
