@@ -1,6 +1,8 @@
 name = "seatdip"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# Lets the connector sign-in fetch Claude's client metadata document (public addresses only)
+compatibility_flags = ["global_fetch_strictly_public"]
 # Keep variables added in the Cloudflare dashboard when GitHub deploys (otherwise a deploy wipes them).
 # API keys should still be added as type "Secret".
 keep_vars = true
@@ -19,3 +21,8 @@ crons = ["5 * * * *"]
 # Static files (the background photo). Matching paths are served before the Worker runs.
 [assets]
 directory = "./public"
+
+# Connector sign-ins and tokens for the Claude MCP server (oauth.js)
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "3720294c5352457d86fb2df953a13fea"

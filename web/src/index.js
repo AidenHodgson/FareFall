@@ -11,6 +11,7 @@
 //   /signin/code /signin/verify    6-digit email code sign-in (auth.js)
 //   /chat /api/chat                plain-English helper, off until ANTHROPIC_API_KEY is set (chat.js)
 //   /api/v1/...                    JSON for the phone app (api.js)
+//   /mcp /authorize /oauth/*       the Seatdip connector for Claude (mcp.js, oauth.js; setup in docs/CONNECTOR.md)
 
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
@@ -34,6 +35,7 @@ import { SCHOOLS } from "./schools.js";
 import { dispatch, recentRuns } from "./github.js";
 import { aboutPage, dealsPage, landingPage, privacyPage } from "./landing.js";
 import { routePage } from "./route.js";
+import { providerFor } from "./oauth.js";
 import { FAVICON, ago, esc, money, page, redirect, setChatOn } from "./ui.js";
 
 export default {
@@ -49,15 +51,21 @@ export default {
     }
   },
 
+  // The OAuth provider (oauth.js) answers the connector's sign-in endpoints and /mcp itself,
+  // and passes everything else to site() unchanged.
   async fetch(request, env, ctx) {
-    try {
-      return await route(request, env, ctx);
-    } catch (e) {
-      console.error(e);
-      return page("Something went wrong", `<h1>Something went wrong</h1><p class="lede">Try again in a minute.</p>`, { status: 500 });
-    }
+    return providerFor(new URL(request.url).origin, site).fetch(request, env, ctx);
   },
 };
+
+async function site(request, env, ctx) {
+  try {
+    return await route(request, env, ctx);
+  } catch (e) {
+    console.error(e);
+    return page("Something went wrong", `<h1>Something went wrong</h1><p class="lede">Try again in a minute.</p>`, { status: 500 });
+  }
+}
 
 async function route(request, env, ctx) {
   const url = new URL(request.url);
@@ -67,7 +75,7 @@ async function route(request, env, ctx) {
   if (parts[0] === "favicon.svg" || parts[0] === "favicon.ico") {
     return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
   }
-  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\nDisallow: /api/\n", { headers: { "content-type": "text/plain" } });
+  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\nDisallow: /api/\nDisallow: /authorize\n", { headers: { "content-type": "text/plain" } });
   setChatOn(chatEnabled(env));
   if (parts[0] === "api" && parts[1] === "v1") return api(request, env, ctx, parts);
 
