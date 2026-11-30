@@ -142,7 +142,14 @@ export async function accountHome(env, user, base, msg) {
       .then(function(r){return r.json()}).then(function(j){w.remove();var a=j.reply||j.error||"Something went wrong.";add(a,"bot");hist.push({role:"assistant",content:a})})
       .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();</script>
   </section>` : ""}
-  </div>`;
+  </div>
+  <script>(function(){
+    // Desktop home fits one screen: show only the rows and buttons that fit whole in each card
+    function fit(){var app=document.querySelector(".app.fit");var on=app&&getComputedStyle(app).overflow==="hidden";
+      document.querySelectorAll(".homegrid .panel").forEach(function(p){var items=p.querySelectorAll(".li, .pill");items.forEach(function(i){i.classList.remove("cut")});
+        if(!on)return;var cs=getComputedStyle(p),bottom=p.getBoundingClientRect().bottom-parseFloat(cs.paddingBottom)+1;
+        items.forEach(function(i){if(i.getBoundingClientRect().bottom>bottom)i.classList.add("cut")})})}
+    fit();addEventListener("resize",fit);if(document.fonts)document.fonts.ready.then(fit);})();</script>`;
   return page("Your Seatdip", `${msg ? `<div class="note flash">${esc(msg)}</div>` : ""}${body}`, { me: user, active: "you-home", wide: true, fit: true });
 }
 

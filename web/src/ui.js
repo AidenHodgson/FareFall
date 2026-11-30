@@ -204,10 +204,10 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .hg-panels .panel,.hg-aside .panel{overflow:hidden;min-height:0}
 .hg-aside .grow{flex:1 1 0}
 .homegrid .say{font-size:clamp(19px,min(1.9vw,3.4vh),27px)}@media (max-height:700px){.homegrid .hero-card{padding:14px 20px}.homegrid .say{margin-top:4px}.homegrid .panel{padding:12px 16px}.homegrid .sale3 .p{font-size:21px}.homegrid .sale3 .c{font-size:17px}.homegrid .li{padding:5px 0;font-size:13px}.app{padding:16px;gap:14px}.side{top:16px;height:calc(100vh - 32px)}.app.fit .content{height:calc(100vh - 32px)!important}.side a,.side summary{padding:7px 12px}}
-.homegrid .hero-card{padding:18px 24px}.homegrid .sale3{padding:12px 16px}.homegrid .sale3 .p{font-size:24px}.homegrid .li{padding:7px 0}
+.homegrid .hero-card{padding:18px 24px}.homegrid .li>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cut{display:none!important}.homegrid .sale3{padding:12px 16px}.homegrid .sale3 .p{font-size:24px}.homegrid .li{padding:7px 0}
 @media (min-width:901px) and (min-height:560px){.app.fit{height:100vh;overflow:hidden}.app.fit .content{display:flex;flex-direction:column;height:calc(100vh - 44px)}
   .app.fit main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}.app.fit .homegrid{flex:1 1 0;min-height:0}.app.fit footer{display:none}.app.fit .note{flex:none}}
-@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr)}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
+@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}.app.fit main,.app.fit .homegrid{flex:none!important}.app.fit footer{display:block!important}.hg-aside .grow{flex:none}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
 .bare .content{max-width:1200px}
 .maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
 .maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
@@ -347,7 +347,7 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .homegrid .hero-card{padding:18px 24px}.homegrid .sale3{padding:12px 16px}.homegrid .sale3 .p{font-size:24px}.homegrid .li{padding:7px 0}
 @media (min-width:901px) and (min-height:560px){.app.fit{height:100vh;overflow:hidden}.app.fit .content{display:flex;flex-direction:column;height:calc(100vh - 44px)}
   .app.fit main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}.app.fit .homegrid{flex:1 1 0;min-height:0}.app.fit footer{display:none}.app.fit .note{flex:none}}
-@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr)}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
+@media (max-width:1100px){.homegrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}.app.fit main,.app.fit .homegrid{flex:none!important}.app.fit footer{display:block!important}.hg-aside .grow{flex:none}.hg-aside{grid-column:1;grid-row:auto}.hg-hero,.hg-sales,.hg-panels,.hg-chat{grid-column:1;grid-row:auto}.app.fit{height:auto!important;overflow:visible!important}.app.fit .content{height:auto!important}}
 .bare .content{max-width:1200px}
 .maplegend{position:absolute;left:20px;top:20px;display:flex;gap:12px;font-size:12px;padding:7px 12px;border-radius:99px;background:rgba(11,18,24,.8);border:1px solid rgba(255,255,255,.14)}
 .maplegend i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
