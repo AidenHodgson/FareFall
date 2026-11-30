@@ -1,8 +1,8 @@
--- FareFall: calendars, new alerts, sign-in codes, chat, app
+-- Seatdip: calendars, new alerts, sign-in codes, chat, app
 ALTER TABLE users ADD COLUMN school TEXT;                 -- key in data/schools.json, e.g. 'uga'
 ALTER TABLE users ADD COLUMN breaks_only INTEGER NOT NULL DEFAULT 0; -- 1 = only alert for trips inside school breaks
 
--- Trips someone already booked; FareFall re-prices them and says if the fare drops
+-- Trips someone already booked; Seatdip re-prices them and says if the fare drops
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS weekend_prices (
 );
 CREATE INDEX IF NOT EXISTS idx_weekend ON weekend_prices(origin, checked_at);
 
--- Every sale FareFall has seen (for the archive), one row per route and departure month
+-- Every sale Seatdip has seen (for the archive), one row per route and departure month
 CREATE TABLE IF NOT EXISTS deal_log (
   origin TEXT NOT NULL, destination TEXT NOT NULL, cabin TEXT NOT NULL, month TEXT NOT NULL,
   best_price INTEGER NOT NULL, typical INTEGER, pct INTEGER, depart_date TEXT, return_date TEXT,

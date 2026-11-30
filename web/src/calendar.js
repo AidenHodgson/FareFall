@@ -64,7 +64,7 @@ export async function routeCalendar(env, origin, dest, cabin = "ECONOMY") {
     return { cls: `has ${tier(r.price)}`, html: `<span class="cp">${money(r.price)}</span>`, href: flightsUrl(origin, dest, r.depart_date, r.return_date) };
   })}</div>`).join("");
   return `<h2>Cheapest dates</h2>
-    <p class="muted small" style="margin-top:-4px">Lowest round trip FareFall has seen leaving each day, from the last two weeks of checks.
+    <p class="muted small" style="margin-top:-4px">Lowest round trip Seatdip has seen leaving each day, from the last two weeks of checks.
       Green is the cheapest third. This fills in as more dates get checked. Tap a price to open it.</p>
     <div class="calmonths">${grids}</div>`;
 }
@@ -147,7 +147,7 @@ export async function calendarPage(env, url, me) {
     ${dayList}
     ${Object.keys(best).length ? "" : `<div class="card empty muted">No fares from ${esc(CITY[origin] || origin)} leaving in ${monthName(m)} yet. Each check adds more dates.</div>`}
     <p class="muted small">School dates come from each school's published calendar (checked ${esc("Nov 2026")}). Summer dates are estimates until schools post them, so check yours before booking.</p>`;
-  return page(`Calendar: FareFall`, body, { me, active: "calendar", description: "Cheapest flights by day, school breaks, holidays and weekend trips on one calendar." });
+  return page(`Calendar: Seatdip`, body, { me, active: "calendar", description: "Cheapest flights by day, school breaks, holidays and weekend trips on one calendar." });
 }
 
 function dayDetail(day, list, trips, origin, school) {
@@ -203,10 +203,10 @@ export async function breakPage(env, url, me, schoolKey, breakKey) {
         <div style="text-align:right"><b>${money(f.price)}</b>${f.typical && f.typical > f.price ? `<div class="small muted">usually ${money(f.typical)}</div>` : ""}</div></a>`;
     }).join("")}</div>` : `<div class="card empty muted">No fares that fit this break yet. People who set ${esc(s.name)} as their school in Settings get these dates checked on their routes, so this fills in as they do.</div>`}
     <div class="card" style="margin-top:18px"><b>Only hear about trips that fit your breaks</b>
-      <p class="muted small" style="margin:6px 0 12px">Pick your school in Settings and turn on "Only during my breaks". FareFall checks the first day of each break on your routes.</p>
+      <p class="muted small" style="margin:6px 0 12px">Pick your school in Settings and turn on "Only during my breaks". Seatdip checks the first day of each break on your routes.</p>
       ${me ? `<a class="btn" href="/u/${me.token}/settings#school">Open settings</a>` : `<a class="btn" href="/#signup">Get free alerts</a>`}</div>
     <p class="muted small">Dates from <a href="${esc(s.source)}" rel="noopener">${esc(s.full)}'s calendar</a>. Check it before you book.</p>`;
-  return page(`${s.name} ${b.name.toLowerCase()} flights: FareFall`, body, { me, active: "calendar",
+  return page(`${s.name} ${b.name.toLowerCase()} flights: Seatdip`, body, { me, active: "calendar",
     description: `Cheap round trips from ${CITY[origin] || origin} that fit ${s.name}'s ${b.name.toLowerCase()}, ${b.start} to ${b.end}.` });
 }
 
@@ -218,7 +218,7 @@ export function breaksIndex(me) {
       `<a class="card row between nowrap" style="margin:0;text-decoration:none;color:var(--ink)" href="/breaks/${k}/${b.key}">
         <div><b>${esc(b.name)}</b><div class="muted small">${niceDate(b.start)} to ${niceDate(b.end)}${b.approx ? " (estimated)" : ""}</div></div><span class="muted">&rsaquo;</span></a>`).join("")}</div>`).join("")}
     <p class="muted small" style="margin-top:20px">Want another school? It's one line in <a href="https://github.com/AidenHodgson/FareFall/blob/main/data/schools.json">schools.json</a>.</p>`;
-  return page("School breaks: FareFall", body, { me, active: "calendar", description: "Flights that fit UGA, Georgia Southern, Kennesaw State, Samford and Virginia Tech breaks." });
+  return page("School breaks: Seatdip", body, { me, active: "calendar", description: "Flights that fit UGA, Georgia Southern, Kennesaw State, Samford and Virginia Tech breaks." });
 }
 
 // ---------- weekends ----------
@@ -238,14 +238,14 @@ export async function weekendsPage(env, url, me) {
   for (const r of results) (byFri[r.depart_date] ||= []).push(r);
   const body = `
     <h1>Weekend trips</h1>
-    <p class="lede">Leave Friday, back Sunday. The latest price FareFall found for each weekend from ${esc(CITY[origin] || origin)}.</p>
+    <p class="lede">Leave Friday, back Sunday. The latest price Seatdip found for each weekend from ${esc(CITY[origin] || origin)}.</p>
     ${list.length > 1 ? `<form method="get" class="filters"><select name="from" onchange="this.form.submit()">${list.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select></form>` : ""}
     ${Object.keys(byFri).length ? Object.entries(byFri).map(([fri, l]) => `<h2>${niceDate(fri)} to ${niceDate(addDays(fri, 2))}</h2>
       <div class="card dates">${l.slice(0, 10).map((r) => `<a class="daterow" href="${flightsUrl(origin, r.destination, r.depart_date, r.return_date)}" target="_blank" rel="noopener">
         <div><b>${esc(CITY[r.destination] || r.destination)}</b><div class="muted small">${r.airline ? esc(r.airline.split(",").slice(0, 2).map(airlineName).join(" + ")) : "Round trip"}${r.stops === 0 ? ", nonstop" : ""}</div></div>
         <div style="text-align:right"><b>${money(r.price)}</b>${r.typical && r.typical > r.price ? `<div class="small muted">usually ${money(r.typical)}</div>` : ""}</div></a>`).join("")}</div>`).join("")
-      : `<div class="card empty muted">Weekend prices start filling in with the next few checks. FareFall looks at a handful of weekends every hour.</div>`}`;
-  return page("Weekend trips: FareFall", body, { me, active: "calendar", description: "Cheap Friday to Sunday round trips, checked every hour." });
+      : `<div class="card empty muted">Weekend prices start filling in with the next few checks. Seatdip looks at a handful of weekends every hour.</div>`}`;
+  return page("Weekend trips: Seatdip", body, { me, active: "calendar", description: "Cheap Friday to Sunday round trips, checked every hour." });
 }
 
 export { regionOf };

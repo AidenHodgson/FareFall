@@ -1,4 +1,4 @@
-// JSON API for the FareFall phone app (and anyone who wants the data).
+// JSON API for the Seatdip phone app (and anyone who wants the data).
 //   GET  /api/v1/deals?from=ATL&region=europe   best current fare per route
 //   GET  /api/v1/route/ATL-LIS                   every date checked, trend, book-or-wait
 //   GET  /api/v1/calendar?from=ATL&m=2027-03     cheapest fare leaving each day

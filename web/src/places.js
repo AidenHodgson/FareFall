@@ -17,7 +17,7 @@ export async function airportPage(env, url, me, origin) {
   const { rows, checkedAt } = await latestRows(env);
   let fares = bestPerRoute(rows.filter((r) => r.origin === origin));
   if (!fares.length) {
-    return page("Airport not found", `<h1>No fares from ${esc(CITY[origin] || origin)} yet</h1><p class="lede">FareFall checks routes people watch. <a href="/#signup">Sign up</a> with this as your home airport and it starts right away.</p>`, { status: 404, me });
+    return page("Airport not found", `<h1>No fares from ${esc(CITY[origin] || origin)} yet</h1><p class="lede">Seatdip checks routes people watch. <a href="/#signup">Sign up</a> with this as your home airport and it starts right away.</p>`, { status: 404, me });
   }
   const region = url.searchParams.get("region") || "all";
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
@@ -49,7 +49,7 @@ export async function airportPage(env, url, me, origin) {
     <div class="fares">${shown.map((f) => fareCard(f)).join("")}</div>
     ${monthRows ? `<h2>Cheapest month by region</h2><div class="card dates">${monthRows}</div>` : ""}
     ${near.length ? `<h2>Nearby airports</h2><div class="row">${near.map(([c, h]) => `<a class="pill" href="/from/${c}">${esc(CITY[c] || c)} <span class="muted">${h} hr drive</span></a>`).join("")}</div>` : ""}`;
-  return page(`Cheap flights from ${CITY[origin] || origin}: FareFall`, body, { me, wide: true, active: "fares",
+  return page(`Cheap flights from ${CITY[origin] || origin}: Seatdip`, body, { me, wide: true, active: "fares",
     description: `The best current round-trip fares from ${CITY[origin] || origin}, compared to Google's typical price, plus the cheapest month to go.` });
 }
 
@@ -77,11 +77,11 @@ export async function destinationPage(env, url, me, dest, ctx) {
     <h1>Flights to ${esc(name)}</h1>
     <div class="stat">${typical ? `<span>Usually about ${money(typical)} round trip</span>` : ""}${bestMonth ? `<span>Cheapest month to leave: <b>${MONTHS[Number(bestMonth.mo) - 1]}</b></span>` : ""}</div>
     ${fares.length ? `<h2>Cheapest from each airport</h2><div class="fares">${fares.map((f) => fareCard(f)).join("")}</div>` : ""}
-    ${months.length >= 2 ? `<h2>Price by month you leave</h2><div class="card">${monthBars(months)}<p class="muted small" style="margin:8px 0 0">Lowest fare FareFall has seen for each departure month, any home airport, last 60 days of checks.</p></div>` : ""}
+    ${months.length >= 2 ? `<h2>Price by month you leave</h2><div class="card">${monthBars(months)}<p class="muted small" style="margin:8px 0 0">Lowest fare Seatdip has seen for each departure month, any home airport, last 60 days of checks.</p></div>` : ""}
     ${weather ? `<h2>Weather by month</h2><div class="card">${weatherTable(weather)}<p class="muted small" style="margin:8px 0 0">Average daily high and rainy days per month over the last 3 years (Open-Meteo).</p></div>` : ""}
     ${me ? "" : `<div class="card" style="margin-top:22px;text-align:center"><b>Want an email when ${esc(name)} goes on sale?</b>
       <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales.</p><a class="btn" href="/#signup">Get free alerts</a></div>`}`;
-  return page(`Cheap flights to ${name}: FareFall`, body, { me, wide: true, active: "fares",
+  return page(`Cheap flights to ${name}: Seatdip`, body, { me, wide: true, active: "fares",
     description: `Cheap round trips to ${name}: best current fare from each airport, the cheapest month to go, and the weather by month.` });
 }
 
@@ -103,7 +103,7 @@ async function climate(dest, ctx) {
   const y = new Date().getUTCFullYear();
   const api = `https://archive-api.open-meteo.com/v1/archive?latitude=${c[0]}&longitude=${c[1]}&start_date=${y - 3}-01-01&end_date=${y - 1}-12-31&daily=temperature_2m_max,precipitation_sum&temperature_unit=fahrenheit&timezone=UTC`;
   const cache = caches.default;
-  const key = new Request(`https://farefall-cache/climate/${dest}/${y}`);
+  const key = new Request(`https://seatdip-cache/climate/${dest}/${y}`);
   try {
     const hit = await cache.match(key);
     if (hit) return await hit.json();

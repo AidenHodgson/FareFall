@@ -9,7 +9,7 @@ import os
 
 import httpx
 
-TITLE = "FareFall can't send email"
+TITLE = "Seatdip can't send email"
 
 
 def _client():
@@ -40,7 +40,7 @@ def report_failure(error, pending):
     if not c:
         return
     lines = [
-        "FareFall checked prices fine, but couldn't send email.",
+        "Seatdip checked prices fine, but couldn't send email.",
         "",
         f"**Error:** {error}",
         "",

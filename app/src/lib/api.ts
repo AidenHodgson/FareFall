@@ -1,9 +1,9 @@
-// Talks to the FareFall website's /api/v1. The sign-in token lives in the keychain.
+// Talks to the Seatdip website's /api/v1. The sign-in token lives in the keychain.
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
-export const BASE: string = (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase ?? "https://farefall.aidentjhodgson.workers.dev";
-const KEY = "farefall.token";
+export const BASE: string = (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase ?? "https://seatdip.aidentjhodgson.workers.dev";
+const KEY = "seatdip.token";
 
 export type Fare = {
   origin: string; destination: string; city: string; from_city: string; price: number; typical: number | null;

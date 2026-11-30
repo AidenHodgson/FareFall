@@ -39,7 +39,7 @@ export function setChatOn(v) { CHAT_ON = !!v; }
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "" } = {}) {
   const items = [["deals", "/deals", "Deals"], ["fares", "/fares", "All fares"], ["calendar", "/calendar", "Calendar"], ["anywhere", "/anywhere", "Anywhere"]];
   const more = [["weekends", "/weekends", "Weekend trips"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
-    ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask FareFall"]] : []), ["how", "/how", "How it works"]];
+    ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask Seatdip"]] : []), ["how", "/how", "How it works"]];
   const link = ([k, h, n]) => `<a href="${h}"${active === k ? ' class="on" aria-current="page"' : ""}>${n}</a>`;
   const account = me
     ? `<a class="btn small" href="/u/${me.token}">Your page</a>`
@@ -52,13 +52,13 @@ export function page(title, body, { status = 200, wide = false, me = null, activ
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/favicon.svg">
 <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121213" media="(prefers-color-scheme: dark)">
 ${description ? `<meta name="description" content="${esc(description)}"><meta property="og:description" content="${esc(description)}">` : ""}
-<meta property="og:title" content="${esc(title)}"><meta property="og:site_name" content="FareFall">
+<meta property="og:title" content="${esc(title)}"><meta property="og:site_name" content="Seatdip">
 <title>${esc(title)}</title><style>${CSS}</style>
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.dataset.theme)}catch(e){}}</script></head>
 <body><main class="${wide ? "wide" : ""}">
 <header class="top">
-  <a href="/" class="logo"><span class="mark">${FAVICON}</span>FareFall</a>
+  <a href="/" class="logo"><span class="mark">${FAVICON}</span>Seatdip</a>
   <nav class="links">${items.map(link).join("")}</nav>
   <div class="acct">${account}
     <button class="icon theme" onclick="flipTheme()" aria-label="Switch light or dark mode" title="Light or dark">${MOON}</button>

@@ -35,7 +35,7 @@ def test_sends_once_on_sunday_after_10(monkeypatch):
     digest.run()
     digest.run()  # a second GitHub try the same morning does nothing
     assert len(sent) == 1 and sent[0][0] == "a@x.com"
-    assert sent[0][1] == "FareFall check-in: running, no sales yet"
+    assert sent[0][1] == "Seatdip check-in: running, no sales yet"
     assert "Dublin: $719, 27% under its usual $983" in sent[0][3]
 
 
@@ -53,4 +53,4 @@ def test_warns_when_no_checks_ran(monkeypatch):
     db.execute("DELETE FROM prices")
     sent = _patch(monkeypatch, db, datetime(2026, 12, 2, 10, 15))  # Wednesday
     digest.run()
-    assert sent[0][1] == "FareFall hasn't checked prices lately"
+    assert sent[0][1] == "Seatdip hasn't checked prices lately"

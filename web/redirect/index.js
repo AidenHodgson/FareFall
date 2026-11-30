@@ -1,6 +1,6 @@
-// Forwards the old Flightwatch address to FareFall, keeping the path and query,
+// Forwards the old Flightwatch address to Seatdip, keeping the path and query,
 // so /u/<token> links in old emails still open the right page.
-const NEW_HOST = "farefall.aidentjhodgson.workers.dev";
+const NEW_HOST = "seatdip.aidentjhodgson.workers.dev";
 
 export default {
   fetch(request) {

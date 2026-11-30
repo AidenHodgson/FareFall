@@ -1,7 +1,7 @@
 // Past sales, the anywhere page, monthly trends and guides.
-//   /archive          every sale FareFall has caught: how low, for which dates, how long it lasted
+//   /archive          every sale Seatdip has caught: how low, for which dates, how long it lasted
 //   /anywhere         cheapest real fares from one airport to anywhere, under a budget
-//   /trends           this month's price trends, written from FareFall's own data
+//   /trends           this month's price trends, written from Seatdip's own data
 //   /guides/students  student travel discounts and tips
 import { flightsUrl } from "./board.js";
 import { CITY, DEFAULT_ORIGIN, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf } from "./data.js";
@@ -33,7 +33,7 @@ export async function archivePage(env, url, me) {
     .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/archive${r === "all" ? "" : `?region=${r}`}">${n}</a>`).join("");
   const body = `
     <h1>Deal archive</h1>
-    <p class="lede">Every sale FareFall has caught: how low it went, when, and how long it lasted. This is what a real sale looks like, and why it pays to have alerts on.</p>
+    <p class="lede">Every sale Seatdip has caught: how low it went, when, and how long it lasted. This is what a real sale looks like, and why it pays to have alerts on.</p>
     <div class="stat"><span>${results.length} sales logged</span>${biggest ? `<span>Biggest: ${esc(CITY[biggest.destination] || biggest.destination)} ${biggest.pct}% off</span>` : ""}
       <span>${results.filter((r) => r.mistake).length} possible mistake fares</span></div>
     <div class="pills">${pills}</div>
@@ -46,7 +46,7 @@ export async function archivePage(env, url, me) {
       <div style="text-align:right"><b class="salecolor">${money(r.best_price)}</b>${r.typical ? `<div class="small muted">usually ${money(r.typical)}</div>` : ""}<div class="small salecolor">${r.pct}% off</div>
         ${live(r) ? `<a class="small" href="/r/${r.origin}-${r.destination}">See it &rsaquo;</a>` : ""}</div></div>`).join("")}</div>`
       : `<div class="card empty muted">No sales logged yet. Every check adds to this, so it fills in over time.</div>`}`;
-  return page("Deal archive: FareFall", body, { me, active: "deals", description: "Every flight sale FareFall has caught, how low it went and how long it lasted." });
+  return page("Deal archive: Seatdip", body, { me, active: "deals", description: "Every flight sale Seatdip has caught, how low it went and how long it lasted." });
 }
 
 // ---------- anywhere ----------
@@ -66,7 +66,7 @@ export async function anywherePage(env, url, me) {
   const months = Array.from({ length: 9 }, (_, i) => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() + i); return d.toISOString().slice(0, 7); });
   const body = `
     <h1>Anywhere under ${money(max)}</h1>
-    <p class="lede">The cheapest real round trip from ${esc(CITY[origin] || origin)} to every place FareFall has checked in the last two days, under your budget.</p>
+    <p class="lede">The cheapest real round trip from ${esc(CITY[origin] || origin)} to every place Seatdip has checked in the last two days, under your budget.</p>
     <form method="get" action="/anywhere" class="card stack">
       <div class="row">
         <label style="max-width:110px">From <input name="from" value="${origin}" maxlength="3" class="code"></label>
@@ -83,11 +83,11 @@ export async function anywherePage(env, url, me) {
       <div style="text-align:right"><b>${money(r.price)}</b>${r.typical && r.typical > r.price ? `<div class="small muted">usually ${money(r.typical)}</div>` : ""}</div></a>`).join("")}</div>`
       : `<div class="card empty muted">Nothing under ${money(max)} from ${esc(CITY[origin] || origin)} in the latest checks. Try a bigger budget or another month.</div>`}
     <div class="card" style="margin-top:18px"><b>Get an email when something lands under ${money(max)}</b>
-      <p class="muted small" style="margin:6px 0 12px">A budget watch checks every place, not just your routes. Leads from Google's Explore map get a real price check before FareFall emails you.</p>
+      <p class="muted small" style="margin:6px 0 12px">A budget watch checks every place, not just your routes. Leads from Google's Explore map get a real price check before Seatdip emails you.</p>
       ${me ? `<form method="post" action="/u/${me.token}/budget-add" class="row"><input type="hidden" name="origin" value="${origin}"><input type="hidden" name="max" value="${max}">
         <input type="hidden" name="region" value="${esc(region)}"><input type="hidden" name="back" value="routes"><button>Watch anywhere under ${money(max)}</button></form>`
         : `<a class="btn" href="/#signup">Sign up free to set one</a>`}</div>`;
-  return page(`Anywhere under ${money(max)} from ${CITY[origin] || origin}: FareFall`, body, { me, active: "anywhere",
+  return page(`Anywhere under ${money(max)} from ${CITY[origin] || origin}: Seatdip`, body, { me, active: "anywhere",
     description: `Cheap round trips from ${CITY[origin] || origin} to anywhere, under a budget you pick.` });
 }
 
@@ -124,15 +124,15 @@ export async function trendsPage(env, url, me) {
   const body = `
     <p class="eyebrow">${monthOf(today)} &middot; from ${esc(CITY[origin] || origin)}</p>
     <h1>Flight price trends</h1>
-    <p class="lede">Written fresh from FareFall's own checks over the last 30 days, not from a press release. It changes as prices do.</p>
+    <p class="lede">Written fresh from Seatdip's own checks over the last 30 days, not from a press release. It changes as prices do.</p>
     <form method="get" class="filters"><select name="from" onchange="this.form.submit()">${SIGNUP_ORIGINS.map((c) => `<option value="${c}"${c === origin ? " selected" : ""}>From ${esc(CITY[c] || c)}</option>`).join("")}</select></form>
     ${regionLines.length ? `<h2>Cheapest month to go, by region</h2><ul class="list">${regionLines.join("")}</ul>` : ""}
     ${drops.length ? `<h2>Getting cheaper</h2><ul class="list">${drops.map((r) => `<li><a href="/r/${origin}-${r.destination}">${esc(CITY[r.destination] || r.destination)}</a>: lowest fare down ${Math.round(-100 * r.ch)}% in the last few days, from ${money(r.was_low)} to ${money(r.now_low)}.</li>`).join("")}</ul>` : ""}
     ${rises.length ? `<h2>Getting pricier</h2><ul class="list">${rises.map((r) => `<li><a href="/r/${origin}-${r.destination}">${esc(CITY[r.destination] || r.destination)}</a>: up ${Math.round(100 * r.ch)}%, from ${money(r.was_low)} to ${money(r.now_low)}.</li>`).join("")}</ul>` : ""}
     ${cheap.filter((r) => r.typical).length ? `<h2>Furthest under normal right now</h2><ul class="list">${cheap.filter((r) => r.typical).map((r) => `<li><a href="/r/${origin}-${r.destination}">${esc(CITY[r.destination] || r.destination)}</a> ${money(r.low)}, usually ${money(r.typical)} (${Math.round(100 * (r.typical - r.low) / r.typical)}% under)</li>`).join("")}</ul>` : ""}
     ${!regionLines.length && !drops.length ? `<div class="card empty muted">Not enough checks from ${esc(CITY[origin] || origin)} yet to spot trends.</div>` : ""}
-    <p class="muted small" style="margin-top:20px">"Lowest fare" means the cheapest round trip FareFall found on the dates it checked. Real fares on other dates can be lower or higher.</p>`;
-  return page(`Flight price trends from ${CITY[origin] || origin}: FareFall`, body, { me, active: "deals",
+    <p class="muted small" style="margin-top:20px">"Lowest fare" means the cheapest round trip Seatdip found on the dates it checked. Real fares on other dates can be lower or higher.</p>`;
+  return page(`Flight price trends from ${CITY[origin] || origin}: Seatdip`, body, { me, active: "deals",
     description: `Which months are cheapest to fly from ${CITY[origin] || origin}, and which routes are getting cheaper, from real price checks.` });
 }
 
@@ -142,11 +142,11 @@ export function guidesIndex(me) {
   const body = `<h1>Guides</h1>
     <div class="stack">
       <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/guides/students"><b>Student travel on a budget</b><div class="muted small">Student fares, discount cards, rail passes and when to book</div></a>
-      <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/trends"><b>This month's price trends</b><div class="muted small">Cheapest months and routes on the move, from FareFall's own checks</div></a>
+      <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/trends"><b>This month's price trends</b><div class="muted small">Cheapest months and routes on the move, from Seatdip's own checks</div></a>
       <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/breaks"><b>Flights that fit your school breaks</b><div class="muted small">UGA, Georgia Southern, Kennesaw State, Samford, Virginia Tech</div></a>
-      <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/how"><b>How FareFall finds sales</b><div class="muted small">What counts as a sale and why most days are quiet</div></a>
+      <a class="card" style="margin:0;text-decoration:none;color:var(--ink)" href="/how"><b>How Seatdip finds sales</b><div class="muted small">What counts as a sale and why most days are quiet</div></a>
     </div>`;
-  return page("Guides: FareFall", body, { me, active: "guides" });
+  return page("Guides: Seatdip", body, { me, active: "guides" });
 }
 
 export function studentGuide(me) {
@@ -158,7 +158,7 @@ export function studentGuide(me) {
     <ul class="list">
       <li><b>Plan around your breaks, not the calendar.</b> Everyone flies the first Saturday of spring break. Leaving the Friday after your last class, or flying back a day early, is often much cheaper. The <a href="/calendar">calendar</a> shows the cheapest day to leave.</li>
       <li><b>Look at nearby airports.</b> From Athens or Atlanta, Charlotte, Nashville and Birmingham are a few hours' drive and sometimes hundreds less. Turn on nearby airports in your settings.</li>
-      <li><b>Count bags before you compare.</b> A cheap budget-airline fare plus a carry-on and a checked bag can cost more than a regular one. FareFall shows a with-a-bag estimate on each route.</li>
+      <li><b>Count bags before you compare.</b> A cheap budget-airline fare plus a carry-on and a checked bag can cost more than a regular one. Seatdip shows a with-a-bag estimate on each route.</li>
       <li><b>Book sales fast.</b> Big sales often last hours, not days. Under U.S. rules, airlines generally let you cancel for free within 24 hours (or hold the fare) when you book at least a week before the flight, so you can grab it and confirm plans with friends after. Check the airline's rule first.</li>
       <li><b>Keep watching after you book.</b> Add your trip under Booked trips. If the fare drops, many airlines let you rebook and keep the difference as a credit.</li>
     </ul>
@@ -171,9 +171,9 @@ export function studentGuide(me) {
       <li><b>Your school.</b> Study-abroad offices and student travel clubs sometimes have group fares or travel grants. Ask before you book.</li>
     </ul>
     <h2>When to book</h2>
-    <p>As a rough rule, trips within North America are often cheapest about 3 weeks to 3 months out, and international trips about 2 to 8 months out. Close to departure, prices usually go up. Each route page on FareFall gives a book-or-wait call using its own price history.</p>
+    <p>As a rough rule, trips within North America are often cheapest about 3 weeks to 3 months out, and international trips about 2 to 8 months out. Close to departure, prices usually go up. Each route page on Seatdip gives a book-or-wait call using its own price history.</p>
     <p class="muted small">These are general tips, not guarantees. Discount programs change their rules, so check the official site before you count on one.</p>`;
-  return page("Student travel on a budget: FareFall", body, { me, active: "guides",
+  return page("Student travel on a budget: Seatdip", body, { me, active: "guides",
     description: "Student flight discounts, ISIC, rail passes, nearby airports and when to book, in plain English." });
 }
 

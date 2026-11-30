@@ -53,7 +53,7 @@ export default function You() {
           <Text style={{ color: c.muted }}>{niceDate(t.depart_date)} to {niceDate(t.return_date)} · paid {money(t.price_paid)}</Text>
           {t.last_price != null ? <Text style={{ color: t.last_price < t.price_paid ? c.sale : c.muted }}>Now {money(t.last_price)}</Text> : null}
         </Card>
-      )) : <Text style={{ color: c.muted }}>Add a ticket you bought on the website and FareFall tells you if it gets cheaper.</Text>}
+      )) : <Text style={{ color: c.muted }}>Add a ticket you bought on the website and Seatdip tells you if it gets cheaper.</Text>}
       <Text style={[s.h2, { color: c.ink }]}>Your routes</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {me.routes.map((r) => <Text key={r.id} style={[s.badge, { backgroundColor: c.soft, color: r.active ? c.ink : c.muted, marginTop: 0 }]}>{r.destination}</Text>)}

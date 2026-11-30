@@ -51,7 +51,7 @@ def test_run_sends_deal_once(monkeypatch):
     assert len(sent) == 1  # same deal not re-sent
 
     main.run(test=True)
-    assert len(sent) == 2 and sent[1][1] == "FareFall is set up" and "$" not in sent[1][3]
+    assert len(sent) == 2 and sent[1][1] == "Seatdip is set up" and "$" not in sent[1][3]
 
 
 def test_basecamp_user_and_manage_link(monkeypatch):
@@ -253,8 +253,8 @@ def test_outbox_sends_welcome_and_link(monkeypatch):
     monkeypatch.setenv("SITE_URL", "https://fw.example.com")
     monkeypatch.setattr(outbox.mailer, "send", lambda *a: sent.append(a))
     assert outbox.run(db) == 2
-    assert sent[0][1] == "Confirm your FareFall account" and "https://fw.example.com/u/tk" in sent[0][3]
-    assert sent[1][1] == "Your FareFall link"
+    assert sent[0][1] == "Confirm your Seatdip account" and "https://fw.example.com/u/tk" in sent[0][3]
+    assert sent[1][1] == "Your Seatdip link"
     assert outbox.run(db) == 0  # not sent twice
 
 

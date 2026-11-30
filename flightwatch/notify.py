@@ -39,7 +39,7 @@ def post_basecamp(deal_list, manage_url=None):
     r.raise_for_status()
 
 
-# ---------- phone push (the FareFall app registers Expo push tokens) ----------
+# ---------- phone push (the Seatdip app registers Expo push tokens) ----------
 
 def push_users(db, user_ids, title, body, url=None):
     """Send a push to every phone the people in user_ids signed in on. Quietly does

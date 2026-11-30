@@ -1,6 +1,6 @@
 name: Test emails
 
-# Sends one of every FareFall email to the admin only (ADMIN_EMAIL, or the
+# Sends one of every Seatdip email to the admin only (ADMIN_EMAIL, or the
 # first account), built from today's real prices. Started from the admin page.
 on:
   workflow_dispatch:
@@ -26,8 +26,8 @@ jobs:
           SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
           SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
           SMTP_USER: ${{ secrets.SMTP_USER || 'flightwatchalerts@gmail.com' }}
-          FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'FareFall <flightwatchalerts@gmail.com>' }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://farefall.aidentjhodgson.workers.dev' }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'Seatdip <flightwatchalerts@gmail.com>' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://seatdip.aidentjhodgson.workers.dev' }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}

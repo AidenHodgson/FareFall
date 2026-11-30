@@ -92,5 +92,5 @@ def test_code_email_goes_out_and_is_scrubbed(monkeypatch):
     db.execute("INSERT INTO outbox (kind, user_id) VALUES ('code:482913', 1)")
     sent = []
     monkeypatch.setattr(mailer, "send", lambda *a: sent.append(a))
-    assert outbox.run(db) == 1 and sent[0][1] == "482913 is your FareFall code"
+    assert outbox.run(db) == 1 and sent[0][1] == "482913 is your Seatdip code"
     assert db.query("SELECT kind FROM outbox")[0]["kind"] == "code"

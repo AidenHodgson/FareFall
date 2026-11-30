@@ -1,7 +1,7 @@
 // Plain-English helper. Runs on Claude (Haiku by default) through the Anthropic API, and only
 // turns on once the ANTHROPIC_API_KEY secret is set. It can look up fares and route history,
 // and change your own setup (routes, airlines, budget watches). It never makes up prices:
-// every number comes from a tool that reads FareFall's database.
+// every number comes from a tool that reads Seatdip's database.
 //
 // Spending cap: CHAT_MONTHLY_CAP_USD (default 5) across everyone, plus CHAT_DAILY_PER_USER
 // messages (default 40). Prices per million tokens: CHAT_IN_PER_M / CHAT_OUT_PER_M.
@@ -19,16 +19,16 @@ export function chatEnabled(env) {
 
 export function chatPage(env, me) {
   if (!chatEnabled(env)) {
-    return page("Ask FareFall", `<h1>Ask FareFall</h1><p class="lede">A plain-English helper for finding trips and setting up alerts is coming soon.</p>`, { me, active: "chat" });
+    return page("Ask Seatdip", `<h1>Ask Seatdip</h1><p class="lede">A plain-English helper for finding trips and setting up alerts is coming soon.</p>`, { me, active: "chat" });
   }
   if (!me) {
-    return page("Ask FareFall", `<h1>Ask FareFall</h1><p class="lede">Ask things like "somewhere warm in March under $400" or "watch Lisbon and Porto for me, Delta only."</p>
+    return page("Ask Seatdip", `<h1>Ask Seatdip</h1><p class="lede">Ask things like "somewhere warm in March under $400" or "watch Lisbon and Porto for me, Delta only."</p>
       <div class="card"><b>Sign in to use it</b><p class="muted small" style="margin:6px 0 12px">It's free. Signing in lets it change your routes when you ask.</p>
       <a class="btn" href="/signin">Sign in</a> <a class="btn ghost" href="/#signup">Sign up free</a></div>`, { me, active: "chat" });
   }
   const body = `
-    <h1>Ask FareFall</h1>
-    <p class="lede">Ask in plain English. It only quotes prices FareFall has actually checked.</p>
+    <h1>Ask Seatdip</h1>
+    <p class="lede">Ask in plain English. It only quotes prices Seatdip has actually checked.</p>
     <div id="log" class="chatlog">
       <div class="msg bot">Hi ${esc(me.name)}. Try "where can I go from Atlanta in March under $500?", "is $640 to Rome good?" or "add Lisbon and Porto, 5 to 8 nights."</div>
     </div>
@@ -40,13 +40,13 @@ export function chatPage(env, me) {
     f.onsubmit=function(e){e.preventDefault();var t=q.value.trim();if(!t)return;q.value="";add(t,"me");hist.push({role:"user",content:t});
       var w=add("Looking...","bot wait");fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:hist.slice(-12)})})
       .then(function(r){return r.json()}).then(function(j){w.remove();var a=j.reply||j.error||"Something went wrong.";add(a,"bot");hist.push({role:"assistant",content:a})})
-      .catch(function(){w.remove();add("Couldn't reach FareFall. Try again.","bot")})}})();
+      .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();
     </script>`;
-  return page("Ask FareFall", body, { me, active: "chat" });
+  return page("Ask Seatdip", body, { me, active: "chat" });
 }
 
 const TOOLS = [
-  { name: "search_fares", description: "Cheapest real round-trip fares FareFall checked in the last 2 days. Filter by origin airport, destination, region, max price and departure month. Returns up to 15, cheapest first.",
+  { name: "search_fares", description: "Cheapest real round-trip fares Seatdip checked in the last 2 days. Filter by origin airport, destination, region, max price and departure month. Returns up to 15, cheapest first.",
     input_schema: { type: "object", properties: {
       origin: { type: "string", description: "3-letter airport code, e.g. ATL" }, destination: { type: "string" },
       region: { type: "string", enum: ["europe", "asia", "canada", "latam", "caribbean", "us", "other"] },
@@ -66,10 +66,10 @@ const TOOLS = [
 ];
 
 function system(me) {
-  return `You are FareFall's helper. FareFall is a free flight sale alert site for students and friends. Today is ${new Date().toISOString().slice(0, 10)}.
+  return `You are Seatdip's helper. Seatdip is a free flight sale alert site for students and friends. Today is ${new Date().toISOString().slice(0, 10)}.
 The person is ${me.name}. Keep answers short: 1 to 4 sentences or a short list. Sound human and plain. Never use em dashes.
-Only state prices, dates and airlines that a tool returned. If the tools have nothing, say FareFall hasn't checked that yet, and suggest adding the route so it gets checked.
-A "sale" on FareFall means below Google's usual range, at least 30% under the typical price, and at least $150 saved.
+Only state prices, dates and airlines that a tool returned. If the tools have nothing, say Seatdip hasn't checked that yet, and suggest adding the route so it gets checked.
+A "sale" on Seatdip means below Google's usual range, at least 30% under the typical price, and at least $150 saved.
 Use airport codes in tool calls (ATL, LIS). City names are fine in answers. Their home airport is usually where their routes start.
 Only change their setup (add_routes, remove_route, set_airlines, add_budget_watch) when they clearly ask. Say what you changed.
 Links: a route page is /r/ATL-LIS, the calendar is /calendar, budget trips are /anywhere.`;
@@ -94,7 +94,7 @@ async function runTool(env, me, name, input) {
     const o = up(input.origin), d = up(input.destination);
     const { rows } = await latestRows(env);
     const best = bestPerRoute(rows.filter((r) => r.origin === o && r.destination === d))[0];
-    if (!best) return { note: `FareFall isn't checking ${o} to ${d} yet.` };
+    if (!best) return { note: `Seatdip isn't checking ${o} to ${d} yet.` };
     const t = await env.DB.prepare("SELECT series FROM route_trends WHERE origin = ? AND destination = ? AND cabin = 'ECONOMY'").bind(o, d).first();
     const s = t ? JSON.parse(t.series || "[]").map((p) => p[1]) : [];
     const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
@@ -159,7 +159,7 @@ export async function chatApi(request, env, me) {
   const use = await env.DB.prepare(
     `SELECT (SELECT COALESCE(SUM(cost_micro), 0) FROM chat_usage WHERE created_at >= strftime('%Y-%m-01', 'now')) AS month,
             (SELECT COUNT(*) FROM chat_usage WHERE user_id = ? AND created_at >= date('now')) AS today`).bind(me.id).first();
-  if (use.month >= capMicro) return json({ reply: "The helper hit its monthly limit. It'll be back on the 1st. Everything else on FareFall still works." });
+  if (use.month >= capMicro) return json({ reply: "The helper hit its monthly limit. It'll be back on the 1st. Everything else on Seatdip still works." });
   if (use.today >= perDay) return json({ reply: "That's a lot of questions for one day. Try again tomorrow." });
 
   let body;

@@ -1,4 +1,4 @@
-"""Send one of every FareFall email to the admin only, built from today's real prices.
+"""Send one of every Seatdip email to the admin only, built from today's real prices.
 
 Goes to ADMIN_EMAIL, or the first account in the database (the person who runs it).
 Subjects start with [Test] so they're easy to spot. Nobody else is ever emailed.

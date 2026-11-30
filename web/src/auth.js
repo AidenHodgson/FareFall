@@ -11,7 +11,7 @@ const MAX_TRIES = 5;
 const CODES_PER_15_MIN = 3;
 
 async function hash(env, userId, code) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${userId}:${code}:${env.ADMIN_KEY || "farefall"}`));
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${userId}:${code}:${env.ADMIN_KEY || "seatdip"}`));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -83,7 +83,7 @@ export function signinPage(url, me) {
       <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
         <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
-  return page("Sign in: FareFall", body, { me, active: "signin" });
+  return page("Sign in: Seatdip", body, { me, active: "signin" });
 }
 
 export function codePage(url) {
@@ -101,7 +101,7 @@ export function codePage(url) {
       </form>
       <p class="muted small">Nothing yet? Check spam, or <a href="/signin">send a new code</a>.</p>
     </div>`;
-  return page("Enter your code: FareFall", body, { active: "signin" });
+  return page("Enter your code: Seatdip", body, { active: "signin" });
 }
 
 export async function handleCodeStart(request, env, ctx, form) {

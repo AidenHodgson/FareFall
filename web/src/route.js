@@ -14,7 +14,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     "SELECT MAX(checked_at) AS t FROM prices WHERE origin = ? AND destination = ? AND cabin = ?"
   ).bind(origin, dest, cabin).first();
   if (!last?.t) {
-    return page("Route not found", `<h1>No fares yet</h1><p class="lede">FareFall isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
+    return page("Route not found", `<h1>No fares yet</h1><p class="lede">Seatdip isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
   const { results: rows } = await env.DB.prepare(
     `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-20 minutes')
@@ -80,7 +80,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     <div class="card">${chart(series, best)}
       <p class="muted small" style="margin:8px 0 0">Google's price history for ${niceDate(trendRow.depart_date)} to ${niceDate(trendRow.return_date)}, the cheapest dates right now.
       The shaded band is the usual range for this trip.</p></div>` : daily.length >= 3 ? `
-    <h2>Lowest fare FareFall has seen, by day</h2>
+    <h2>Lowest fare Seatdip has seen, by day</h2>
     <div class="card">${chart(daily.map((d) => [d.day, d.low]), best)}</div>` : ""}
 
     ${cal}
@@ -100,7 +100,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     </div>`}
     <p class="muted small" style="margin-top:18px"><a href="/from/${origin}">More from ${esc(from)}</a> &middot; <a href="/to/${dest}">More to ${esc(to)}</a> &middot; <a href="/calendar?from=${origin}">Calendar</a></p>
     ${SHARE_SCRIPT}`;
-  return page(`${from} to ${to}: FareFall`, body, { me, active: "fares", description: `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.` });
+  return page(`${from} to ${to}: Seatdip`, body, { me, active: "fares", description: `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.` });
 }
 
 function who(f) {

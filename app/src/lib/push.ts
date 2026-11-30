@@ -1,4 +1,4 @@
-// Ask for notification permission and send this phone's Expo push token to FareFall.
+// Ask for notification permission and send this phone's Expo push token to Seatdip.
 // Push needs a real build (not Expo Go) and an EAS project id in app.json.
 import Constants from "expo-constants";
 import * as Device from "expo-device";
@@ -18,7 +18,7 @@ export async function turnOnPush(): Promise<string> {
   const current = await Notifications.getPermissionsAsync();
   let status = current.status;
   if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
-  if (status !== "granted") return "Notifications are off. Turn them on in Settings > FareFall.";
+  if (status !== "granted") return "Notifications are off. Turn them on in Settings > Seatdip.";
   const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) return "This build isn't linked to EAS yet, so push can't turn on.";
   try {

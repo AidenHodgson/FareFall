@@ -1,5 +1,5 @@
 {
-  "name": "farefall-web",
+  "name": "seatdip-web",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

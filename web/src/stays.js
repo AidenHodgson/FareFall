@@ -11,7 +11,7 @@ export function staysEnabled(env) {
 // Uses Travelpayouts' hotel data API; cached a day per city and month.
 export async function nightlyStay(env, ctx, cityCode, checkIn, checkOut) {
   if (!staysEnabled(env)) return null;
-  const key = new Request(`https://farefall-cache/stay/${cityCode}/${checkIn.slice(0, 7)}`);
+  const key = new Request(`https://seatdip-cache/stay/${cityCode}/${checkIn.slice(0, 7)}`);
   try {
     const hit = await caches.default.match(key);
     if (hit) return await hit.json();

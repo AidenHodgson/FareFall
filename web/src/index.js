@@ -1,4 +1,4 @@
-// FareFall web: a Cloudflare Worker that reads and writes the D1 database.
+// Seatdip web: a Cloudflare Worker that reads and writes the D1 database.
 //   /                   landing page with live deals and sign-up
 //   /fares              public board of the best current fare on every route
 //   /r/ATL-DUB          one route: 60-day price chart, book-or-wait, every date
@@ -227,16 +227,16 @@ async function faresPage(env, url, me) {
 
   const body = `
     <h1>All fares</h1>
-    <p class="lede">The best round trip on every route FareFall watches, compared to Google's typical price for the same trip. Tap a fare for its price history and every date.</p>
+    <p class="lede">The best round trip on every route Seatdip watches, compared to Google's typical price for the same trip. Tap a fare for its price history and every date.</p>
     <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${counts.all} routes</span><span>${sales ? `<b style="color:var(--sale)">${sales} on sale</b>` : "No big sales right now"}</span></div>
     <div class="pills">${pills}</div>
     ${filterForm(url, { region, airline, sort, from, origins })}
     ${fares.length ? `<div class="fares">${fares.map((f) => fareCard(f, airline)).join("")}</div>`
       : `<div class="card empty muted">${airline ? `No ${esc(airlineName(airline))} fares on these routes in the latest check.` : "No fares yet. The first check fills this in."}</div>`}
-    <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, at least 30% under the typical price, and at least $150 saved. Those are the fares FareFall emails about.</p>
+    <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, at least 30% under the typical price, and at least $150 saved. Those are the fares Seatdip emails about.</p>
     <div class="card" style="margin-top:18px;text-align:center"><b>Get an email when these go on sale</b>
       <p class="muted small" style="margin:6px 0 12px">Free. Only big sales.</p><a class="btn" href="/#signup">Get free alerts</a></div>`;
-  return page("All fares: FareFall", body, { wide: true, me, active: "fares", description: "The best current round-trip fare on every route FareFall watches, compared to Google's typical price." });
+  return page("All fares: Seatdip", body, { wide: true, me, active: "fares", description: "The best current round-trip fare on every route Seatdip watches, compared to Google's typical price." });
 }
 
 function filterForm(url, { region, airline, sort, from = "", origins = [] }, action = "/fares") {
@@ -286,7 +286,7 @@ async function signup(request, env, ctx) {
     await queueEmail(env, ctx, "link", existing.id);
     return back("Thanks! Check your email for your link.");
   }
-  if (counts.users >= MAX_USERS) return back("FareFall is full for now. Check back soon.");
+  if (counts.users >= MAX_USERS) return back("Seatdip is full for now. Check back soon.");
 
   const r = await env.DB.prepare(
     "INSERT INTO users (name, email, token, confirmed, source, digest) VALUES (?, ?, ?, 0, 'signup', ?)"
@@ -350,7 +350,7 @@ async function adminPage(env, url, base, msg) {
         <div class="muted small">${u.confirmed ? "" : "Not confirmed &middot; "}${u.source === "signup" ? "Signed up &middot; " : ""}${u.routes} routes &middot; ${u.alerts} sale emails${u.airlines ? ` &middot; ${esc(u.airlines.split(",").map(airlineName).join(", "))}` : ""}${u.digest ? " &middot; check-ins" : ""}${u.basecamp ? " &middot; Basecamp" : ""}${u.active ? "" : " &middot; paused"}</div></div>
         <form method="post" action="${base}/link/${u.id}"><button class="ghost small">New link</button></form></div>
       ${link ? `<input readonly value="${link}" onclick="this.select()" class="small" style="margin-top:10px">
-        <div class="row" style="margin-top:8px"><a class="btn small ghost" href="${link}">Open</a><a class="btn small" href="mailto:${esc(u.email)}?subject=${encodeURIComponent("You're on FareFall (free flight sale alerts)")}&body=${encodeURIComponent(inviteText(u.name, link))}">Email it to them</a></div>` : ""}
+        <div class="row" style="margin-top:8px"><a class="btn small ghost" href="${link}">Open</a><a class="btn small" href="mailto:${esc(u.email)}?subject=${encodeURIComponent("You're on Seatdip (free flight sale alerts)")}&body=${encodeURIComponent(inviteText(u.name, link))}">Email it to them</a></div>` : ""}
     </div>`;
   }).join("");
   const body = `
@@ -378,13 +378,13 @@ async function adminPage(env, url, base, msg) {
     <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>
     <h2>People</h2>
     ${rows || `<p class="muted">Nobody yet.</p>`}`;
-  return page("FareFall admin", body, {});
+  return page("Seatdip admin", body, {});
 }
 
 function inviteText(name, link) {
   return `Hey ${name},
 
-I added you to FareFall, a free flight sale alert tool I built. It checks Google Flights every few hours for routes you pick and only emails you when a fare is actually on sale.
+I added you to Seatdip, a free flight sale alert tool I built. It checks Google Flights every few hours for routes you pick and only emails you when a fare is actually on sale.
 
 Your private page (it's your login, so don't share it):
 ${link}
@@ -398,7 +398,7 @@ Setup:
 4. Optional: pick your airlines under Airlines.
 5. Optional: turn on the check-in email for a Sunday and Wednesday update.
 
-Alerts come from "FareFall", so add it to your contacts if one lands in spam. Big sales don't happen every day, so quiet is normal.`;
+Alerts come from "Seatdip", so add it to your contacts if one lands in spam. Big sales don't happen every day, so quiet is normal.`;
 }
 
 // ---------- watchdog ----------

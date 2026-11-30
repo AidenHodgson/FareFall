@@ -1,5 +1,5 @@
 // A person's pages. Their private link is their login: /u/<token>/...
-//   /u/<token>           home: what FareFall looks for, sales you got, your best fares
+//   /u/<token>           home: what Seatdip looks for, sales you got, your best fares
 //   /u/<token>/fares     best current fare on each of your routes
 //   /u/<token>/routes    add, edit and remove routes, route packs
 //   /u/<token>/settings  alerts, check-in email, airlines, sign out on this device
@@ -50,7 +50,7 @@ export async function accountHome(env, user, base, msg) {
       <span>Checked ${ago(checkedAt)}</span><span>${onSale ? `<b style="color:var(--sale)">${onSale} of your routes on sale</b>` : "No sales on your routes right now"}</span></div>
 
     <div class="card looking">
-      <div class="row between"><b>What FareFall is looking for</b><a class="small" href="${base}/routes">Edit</a></div>
+      <div class="row between"><b>What Seatdip is looking for</b><a class="small" href="${base}/routes">Edit</a></div>
       <dl>
         <dt>Routes</dt><dd>${active.length} from ${origins.map((o) => esc(CITY[o] || o)).join(", ") || "-"}${watches.length > active.length ? ` <span class="muted">(${watches.length - active.length} paused)</span>` : ""}
           <div class="tags">${Object.entries(byRegion).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<span class="tag">${regionNames[r] || r} ${n}</span>`).join("")}</div></dd>
@@ -76,7 +76,7 @@ export async function accountHome(env, user, base, msg) {
       <a class="card" href="/deals"><b>Everything on sale</b><span class="muted small">Across every route</span></a>
       <a class="card" href="${base}/settings"><b>Settings</b><span class="muted small">Alerts, airlines, check-in</span></a>
     </div>`;
-  return shell(user, base, "home", "Your FareFall", body, msg);
+  return shell(user, base, "home", "Your Seatdip", body, msg);
 }
 
 export async function accountFares(env, user, base, url, msg) {
@@ -146,7 +146,7 @@ export async function accountTrips(env, user, base, msg) {
   const body = `
     <h1>Trips</h1>
     <h2>Booked trips</h2>
-    <p class="muted small" style="margin-top:-4px">Already bought a ticket? Add it and FareFall re-checks the price every few hours. If it drops, you get an email: many fares let you rebook and keep the difference as a credit.</p>
+    <p class="muted small" style="margin-top:-4px">Already bought a ticket? Add it and Seatdip re-checks the price every few hours. If it drops, you get an email: many fares let you rebook and keep the difference as a credit.</p>
     <div class="card">${trips.filter((t) => t.return_date >= today).map(tripRow).join("") || `<p class="muted" style="margin:0">No trips yet.</p>`}</div>
     <form method="post" action="${base}/booking-add" class="card stack">
       <input type="hidden" name="back" value="trips">
@@ -213,7 +213,7 @@ export async function accountSettings(env, user, base, msg) {
       <input type="hidden" name="back" value="settings">
       <label>Your school ${schoolSelect("school", user.school || "")}</label>
       <label class="inline"><input type="checkbox" name="breaks_only" value="1"${user.breaks_only ? " checked" : ""}> Only email me about trips that fit my breaks</label>
-      <p class="muted small" style="margin:0">With a school picked, FareFall also checks the first day of each break on your routes and shows your breaks on the <a href="/calendar">calendar</a>.</p>
+      <p class="muted small" style="margin:0">With a school picked, Seatdip also checks the first day of each break on your routes and shows your breaks on the <a href="/calendar">calendar</a>.</p>
       <button>Save</button>
     </form>
     <h2 id="nearby">Nearby airports</h2>
@@ -229,7 +229,7 @@ export async function accountSettings(env, user, base, msg) {
     <h2>Delete account</h2>
     <form method="post" action="${base}/delete" class="card stack">
       <p class="muted small" style="margin:0">Removes your name, email, routes, settings and alert history right away. This can't be undone. <a href="/privacy">Privacy</a></p>
-      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my FareFall account</label>
+      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my Seatdip account</label>
       <button class="danger">Delete my account</button>
     </form>`;
   return shell(user, base, "settings", "Settings", body, msg);

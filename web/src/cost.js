@@ -44,5 +44,5 @@ export function bookOrWait({ depart, destination, origin, sale, trend }) {
     if (t === "wait") return { tone: "wait", call: "Watch for a few days", why: `Prices have been dropping, and you're in the usual best window (${span}).` };
     return { tone: t === "rising" ? "rising" : "neutral", call: t === "rising" ? "Book soon" : "Fine to book", why: `You're in the usual best window for this kind of trip (${span}).${t === "rising" ? " And prices are rising." : ""}` };
   }
-  return { tone: "wait", call: "Wait and watch", why: `It's still early. Fares for trips like this are often lowest ${span}. Turn on alerts and FareFall will tell you if it goes on sale.` };
+  return { tone: "wait", call: "Wait and watch", why: `It's still early. Fares for trips like this are often lowest ${span}. Turn on alerts and Seatdip will tell you if it goes on sale.` };
 }

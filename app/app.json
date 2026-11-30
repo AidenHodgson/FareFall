@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "FareFall",
-    "slug": "farefall",
+    "name": "Seatdip",
+    "slug": "seatdip",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.aidenhodgson.farefall"
+      "bundleIdentifier": "com.aidenhodgson.seatdip"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.aidenhodgson.farefall"
+      "package": "com.aidenhodgson.seatdip"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,12 +34,12 @@
         }
       ]
     ],
-    "scheme": "farefall",
+    "scheme": "seatdip",
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
-      "apiBase": "https://farefall.aidentjhodgson.workers.dev"
+      "apiBase": "https://seatdip.aidentjhodgson.workers.dev"
     }
   }
 }
