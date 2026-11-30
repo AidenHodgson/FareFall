@@ -75,7 +75,7 @@ export function authSplit(inner) {
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false, fit = false } = {}) {
   const items = navItems(me);
   const on = active === "you" ? "you-home" : active === "you-fares" ? "deals" : active;
-  const more = [["fares", "/fares", "All fares"], ["anywhere", "/anywhere", "Anywhere under a budget"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
+  const more = [["fares", "/fares", "All fares"], ["anywhere", "/anywhere", "Anywhere on a budget"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
     ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask Seatdip"]] : []), ["how", "/how", "How it works"]]
     .filter(([k]) => !(k === "fares" && !me));
   const link = ([k, h, n, ic]) => `<a href="${h}"${on === k ? ' class="on" aria-current="page"' : ""}>${icon(ic)}<span>${n}</span></a>`;
@@ -95,8 +95,9 @@ ${description ? `<meta name="description" content="${esc(description)}"><meta pr
 <title>${esc(title)}</title><style>${CSS}</style></head>
 <body><div class="app${bare ? " bare" : ""}${fit ? " fit" : ""}">
 ${bare ? "" : `<nav class="side glass" aria-label="Main">${logo}
-  <div class="navlist">${items.map(link).join("")}</div>
-  <div class="sidefoot"><details class="more"><summary>${icon("more")}<span>More pages</span></summary><div class="morelist">${more.map(plain).join("")}</div></details>${foot}</div>
+  <div class="navscroll"><div class="navlist">${items.map(link).join("")}</div>
+  <div class="navmore"><div class="navlabel">More</div>${more.map(plain).join("")}</div></div>
+  <div class="sidefoot">${foot}</div>
 </nav>`}
 <div class="content${wide ? " wide" : ""}">
 ${bare ? "" : `<header class="mtop glass">${logo}
@@ -136,7 +137,9 @@ a{color:var(--link);text-underline-offset:2px}
 .glass,.card,.fare,.region,.routes,.menu-panel,.morelist,.verdict,.signup{background:var(--glass);border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 22px 50px rgba(0,0,0,.3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .app{display:flex;gap:18px;align-items:flex-start;padding:22px;min-height:100vh}
 .app.bare{justify-content:center}
-.side{position:sticky;top:22px;flex:0 0 196px;border-radius:26px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;height:calc(100vh - 44px);z-index:40}
+.side{position:sticky;top:22px;flex:0 0 196px;border-radius:26px;padding:14px 10px;display:flex;flex-direction:column;gap:4px;height:calc(100vh - 44px);z-index:40}.navscroll{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:6px}.navscroll::-webkit-scrollbar{display:none}
+.navmore{display:flex;flex-direction:column;padding-top:8px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08)}.navlabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:4px 12px 2px;font-weight:700}
+.side .navmore a{padding:6px 12px;font-size:13px;font-weight:500;color:#a6b6bf;white-space:nowrap}.side .navmore a.on{background:rgba(255,255,255,.12);color:#fff}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;padding:4px 8px 14px;white-space:nowrap}
 .mark svg{width:30px;height:30px;display:block;border-radius:9px}.mark svg rect{fill:#eef3f5}.mark svg path{fill:#0f171d}
 .navlist{display:flex;flex-direction:column;gap:2px}

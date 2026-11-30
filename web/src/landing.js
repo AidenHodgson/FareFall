@@ -87,16 +87,19 @@ export async function dealsPage(env, url, me) {
   const { fares, checkedAt, sales } = await liveData(env);
   const region = url.searchParams.get("region") || "all";
   const origins = [...new Set(fares.map((f) => f.origin))].sort();
-  const from = origins.includes((url.searchParams.get("from") || "").toUpperCase()) ? url.searchParams.get("from").toUpperCase() : "";
+  // Signed in: start on your home airport. "from=any" shows every airport.
+  const fromQ = (url.searchParams.get("from") || "").toUpperCase();
+  const mine = me && fromQ !== "ANY" && !fromQ ? (await env.DB.prepare("SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1").bind(me.id).first())?.origin : null;
+  const from = origins.includes(fromQ) ? fromQ : origins.includes(mine) ? mine : "";
   const inRegion = (f) => (region === "all" || f.region === region) && (!from || f.origin === from);
   const close = fares.filter((f) => !f.sale && f.pct >= 15);
   const counts = {};
   for (const f of [...sales, ...close]) counts[f.region] = (counts[f.region] || 0) + 1;
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
-    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals?${new URLSearchParams({ ...(r === "all" ? {} : { region: r }), ...(from ? { from } : {}), ...(url.searchParams.get("view") === "list" ? { view: "list" } : {}) })}">${n}</a>`).join("");
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="/deals?${new URLSearchParams({ ...(r === "all" ? {} : { region: r }), ...(from ? { from } : me ? { from: "any" } : {}), ...(url.searchParams.get("view") === "list" ? { view: "list" } : {}) })}">${n}</a>`).join("");
   const s = sales.filter(inRegion), c = close.filter(inRegion);
   const view = url.searchParams.get("view") === "list" ? "list" : "cards";
-  const q = (v) => `/deals?${new URLSearchParams({ ...(region === "all" ? {} : { region }), ...(from ? { from } : {}), ...(v === "list" ? { view: "list" } : {}) })}`;
+  const q = (v) => `/deals?${new URLSearchParams({ ...(region === "all" ? {} : { region }), ...(from ? { from } : me ? { from: "any" } : {}), ...(v === "list" ? { view: "list" } : {}) })}`;
   const short = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const table = (list) => `<div class="card dealtable"><div class="dt head"><span>Route</span><span>Leave</span><span>Airline</span><span>Price</span><span>Usual range</span><span style="text-align:right">vs typical</span></div>
     ${list.map((f) => `<a class="dt" href="/r/${f.origin}-${f.destination}"><span><b>${esc(CITY[f.destination] || f.destination)}</b> <span class="muted">${f.origin} &rarr; ${f.destination}</span></span>
@@ -107,13 +110,13 @@ export async function dealsPage(env, url, me) {
   const show = (list) => view === "list" ? table(list) : `<div class="fares">${list.map((f) => fareCard(f)).join("")}</div>`;
   const body = `
     <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px">
-      <div class="row between"><div><div class="small muted">All fares &middot; updated ${ago(checkedAt)}</div>
+      <div class="row between"><div><div class="small muted">Deals &middot; ${from ? `from ${esc(CITY[from] || from)}` : "from every airport"} &middot; updated ${ago(checkedAt)}</div>
         <h1 style="font-size:24px;margin:4px 0 0">${s.length} routes on sale${s[0] ? `. ${esc(CITY[s[0].destination] || s[0].destination)} has the biggest drop at ${s[0].pct}% under normal.` : " right now."}</h1></div>
         <div class="row" style="gap:6px"><a class="pill${view === "cards" ? " on" : ""}" href="${q("cards")}">Cards</a><a class="pill${view === "list" ? " on" : ""}" href="${q("list")}">List</a></div></div>
     </section>
     <div class="pills">${pills}</div>
     ${origins.length > 1 ? `<form method="get" class="filters">${region !== "all" ? `<input type="hidden" name="region" value="${esc(region)}">` : ""}
-      ${view === "list" ? `<input type="hidden" name="view" value="list">` : ""}<select name="from" onchange="this.form.submit()" aria-label="From"><option value="">From anywhere</option>
+      ${view === "list" ? `<input type="hidden" name="view" value="list">` : ""}<select name="from" onchange="this.form.submit()" aria-label="From"><option value="any">From anywhere</option>
       ${origins.map((o) => `<option value="${o}"${o === from ? " selected" : ""}>From ${esc(CITY[o] || o)}</option>`).join("")}</select></form>` : ""}
     <h2>On sale <span class="muted" style="font-weight:500">${s.length}</span></h2>
     <p class="muted small" style="margin-top:-4px">Below the usual range, at least 30% under the typical price, and $150+ saved.</p>
