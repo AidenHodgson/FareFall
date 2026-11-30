@@ -360,7 +360,7 @@ def render_link(name, link):
 def render_watchdog(name, reason, site_url=""):
     """To the admin when price checks look stuck."""
     subject = "FareFall: price checks need a look"
-    gh = "https://github.com/AidenHodgson/Flightwatch/actions"
+    gh = "https://github.com/AidenHodgson/FareFall/actions"
     inner = panel(f"{chip('Needs attention', RED, RED_SOFT)}<div style='margin-top:8px'>{reason}</div>"
                   f"<div style='margin-top:14px'>{button(gh, 'Open GitHub Actions')}</div>"
                   f"<div style='color:{MUTED};font-size:14px;margin-top:6px'>The run logs show what went wrong. "

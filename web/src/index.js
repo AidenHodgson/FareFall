@@ -316,7 +316,7 @@ async function adminPage(env, url, base, msg) {
     ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
     <h1>Admin</h1>
     <div class="stat"><span>${users.length} people${st.pending ? ` (${st.pending} not confirmed yet)` : ""}</span><span>Last check ${ago(last?.t)}</span><span>${last?.routes || 0} routes checked today</span></div>
-    ${st.watchdog && st.watchdog !== "ok" ? `<div class="verdict rising"><b>Watchdog:</b> ${esc(st.watchdog)} <a href="https://github.com/AidenHodgson/Flightwatch/actions">Open runs</a></div>` : st.watchdog === "ok" ? `<div class="verdict good"><b>Watchdog:</b> checks are running normally.</div>` : ""}
+    ${st.watchdog && st.watchdog !== "ok" ? `<div class="verdict rising"><b>Watchdog:</b> ${esc(st.watchdog)} <a href="https://github.com/AidenHodgson/FareFall/actions">Open runs</a></div>` : st.watchdog === "ok" ? `<div class="verdict good"><b>Watchdog:</b> checks are running normally.</div>` : ""}
     <div class="card">
       <div class="toggle"><div><b>Sign-ups ${st.open === "0" ? "closed" : "open"}</b><div class="muted small">Anyone can join from the home page</div></div>
         <form method="post" action="${base}/signups"><button class="ghost small">${st.open === "0" ? "Open" : "Close"}</button></form></div>

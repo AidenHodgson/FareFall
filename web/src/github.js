@@ -1,6 +1,6 @@
 // Start a GitHub Actions workflow in the FareFall repo. Needs the GITHUB_TOKEN
 // secret (a fine-grained token limited to this repo with Actions: read and write).
-const REPO = "AidenHodgson/Flightwatch";
+const REPO = "AidenHodgson/FareFall";
 
 export async function dispatch(env, workflow, inputs = {}) {
   if (!env.GITHUB_TOKEN) return { ok: false, error: "no token" };
