@@ -35,6 +35,7 @@ import { SCHOOLS } from "./schools.js";
 import { dispatch, recentRuns } from "./github.js";
 import { aboutPage, dealsPage, landingPage, privacyPage } from "./landing.js";
 import { routePage } from "./route.js";
+import { claudePage } from "./claude.js";
 import { providerFor } from "./oauth.js";
 import { FAVICON, ago, esc, money, page, redirect, setChatOn } from "./ui.js";
 
@@ -113,6 +114,7 @@ async function route(request, env, ctx) {
   if (parts[0] === "how" && method === "GET") return aboutPage(env, me);
   if (parts[0] === "signin" && method === "GET") return signinPage(url, me);
   if (parts[0] === "privacy" && method === "GET") return privacyPage(me);
+  if (parts[0] === "claude" && method === "GET") return claudePage(url, me);
   if (parts[0] === "fares" && method === "GET") return faresPage(env, url, me);
   if (parts[0] === "r" && parts[1] && method === "GET") {
     const m = parts[1].toUpperCase().match(/^([A-Z]{3})-([A-Z]{3})$/);

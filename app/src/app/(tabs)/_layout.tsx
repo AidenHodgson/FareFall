@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { Icon, T, tap } from "@/lib/glass";
 import { c, font } from "@/lib/theme";
+import { ClaudeAnnounce } from "@/lib/announce";
 
 const TABS: Record<string, [string, "home" | "deals" | "calendar" | "alerts" | "you"]> = {
   index: ["Home", "home"], deals: ["Deals", "deals"], calendar: ["Calendar", "calendar"], alerts: ["Alerts", "alerts"], you: ["You", "you"],
@@ -34,6 +35,7 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
 
 export default function TabsLayout() {
   return (
+    <>
     <Tabs tabBar={(p) => <Bar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="deals" />
@@ -41,6 +43,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="alerts" />
       <Tabs.Screen name="you" />
     </Tabs>
+    <ClaudeAnnounce />
+    </>
   );
 }
 

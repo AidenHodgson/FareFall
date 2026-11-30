@@ -17,7 +17,14 @@ const MODERN_VERSIONS = ["2026-07-28"];
 const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const SUPPORTED = [...MODERN_VERSIONS, ...LEGACY_VERSIONS];
 const META_VERSION = "io.modelcontextprotocol/protocolVersion";
-const SERVER_INFO = { name: "seatdip", title: "Seatdip", version: "1.0.0" };
+const SITE = "https://seatdip.aidentjhodgson.workers.dev";
+const SERVER_INFO = {
+  name: "seatdip", title: "Seatdip", version: "1.1.0", websiteUrl: `${SITE}/claude`,
+  icons: [
+    { src: `${SITE}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+    { src: `${SITE}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+  ],
+};
 const INSTRUCTIONS =
   "Seatdip is a free flight sale alert service. It checks real round-trip fares (mostly economy, from Google Flights data) on the routes people watch " +
   "and emails them when one goes on sale. A sale means below Google's usual range, at least 30% under the typical price and at least $150 saved. " +
@@ -26,7 +33,6 @@ const INSTRUCTIONS =
   "Only change the person's routes, trips, budget watches or settings when they ask. Write plainly and never use em dashes.";
 
 const ALLOWED_ORIGINS = new Set(["https://claude.ai", "https://claude.com"]);
-const SITE = "https://seatdip.aidentjhodgson.workers.dev";
 
 class ToolError extends Error {}
 
@@ -242,7 +248,7 @@ const tools = [
     },
   },
   {
-    name: "update_route", title: "Change a route", readOnly: false,
+    name: "update_route", title: "Change a route", readOnly: false, destructive: true,
     description: "Changes a watched route's trip length, cabin, how far ahead to look, sale threshold, price alert or nonstop setting. Fields left out stay as they are. " +
       "Use paused to pause or resume it.",
     inputSchema: obj({ id: { type: "integer", minimum: 1 }, paused: { type: "boolean" }, ...ROUTE_OPTIONS }, ["id"]),
@@ -312,7 +318,7 @@ const tools = [
     },
   },
   {
-    name: "update_settings", title: "Change settings", readOnly: false,
+    name: "update_settings", title: "Change settings", readOnly: false, destructive: true,
     description: "Changes their settings. Fields left out stay as they are. home_airport moves every route from the old home to the new one. " +
       "airlines: codes like DL, AA (empty list means any airline); airline_mode prefer falls back to others, only never does. " +
       "nearby_airports must be from the nearby_options get_settings lists. Only when they ask.",
@@ -358,7 +364,7 @@ async function home(c) {
 const byName = new Map(tools.map((t) => [t.name, t]));
 const toolList = () => tools.map((t) => ({
   name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema,
-  annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: !!t.destructive, openWorldHint: false },
+  annotations: { title: t.title, readOnlyHint: t.readOnly, ...(t.readOnly ? {} : { destructiveHint: !!t.destructive, idempotentHint: false }), openWorldHint: false },
 }));
 
 // ---------- JSON-RPC over HTTP ----------

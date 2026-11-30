@@ -24,7 +24,7 @@ export function redirect(to) {
   return new Response(null, { status: 303, headers: { Location: to } });
 }
 
-export const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1c1c1e"/><path fill="#f6f6f4" d="M50.6 14.2c1.6-1.6 1.7-4 .2-5.1-1.3-1-3.4-.7-4.9.8l-8.6 8.6-19.8-6.1c-.8-.2-1.7 0-2.3.6l-2 2c-.7.7-.5 1.9.4 2.4l15.4 9-8.2 8.4-5.9-1.3c-.6-.1-1.2.1-1.6.5l-1.5 1.5c-.6.6-.4 1.6.3 2l7.7 4 4 7.7c.4.7 1.4.9 2 .3l1.5-1.5c.4-.4.6-1 .5-1.6l-1.3-5.9 8.4-8.2 9 15.4c.5.9 1.7 1.1 2.4.4l2-2c.6-.6.8-1.5.6-2.3l-6.1-19.8z"/></svg>`;
+export const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="sdbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17305f"/><stop offset=".55" stop-color="#0a1430"/><stop offset="1" stop-color="#050a1a"/></linearGradient><radialGradient id="sdglow" cx=".49" cy=".74" r=".48"><stop offset="0" stop-color="#4da3ff" stop-opacity=".5"/><stop offset="1" stop-color="#4da3ff" stop-opacity="0"/></radialGradient><linearGradient id="sdln" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b5ddff"/><stop offset="1" stop-color="#4da3ff"/></linearGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#sdbg)"/><rect width="1024" height="1024" rx="230" fill="url(#sdglow)"/><g transform="translate(0 40)"><path d="M196 330 C 330 330, 372 742, 500 742 C 600 742, 640 580, 688 488" fill="none" stroke="url(#sdln)" stroke-width="80" stroke-linecap="round"/><circle cx="500" cy="742" r="30" fill="#fff"/><g transform="translate(624 150) scale(5.2)"><path fill="#fff" d="M50.6 14.2c1.6-1.6 1.7-4 .2-5.1-1.3-1-3.4-.7-4.9.8l-8.6 8.6-19.8-6.1c-.8-.2-1.7 0-2.3.6l-2 2c-.7.7-.5 1.9.4 2.4l15.4 9-8.2 8.4-5.9-1.3c-.6-.1-1.2.1-1.6.5l-1.5 1.5c-.6.6-.4 1.6.3 2l7.7 4 4 7.7c.4.7 1.4.9 2 .3l1.5-1.5c.4-.4.6-1 .5-1.6l-1.3-5.9 8.4-8.2 9 15.4c.5.9 1.7 1.1 2.4.4l2-2c.6-.6.8-1.5.6-2.3l-6.1-19.8z"/></g></g></svg>`;
 
 // Side nav icons (24x24 stroke paths)
 const IC = {
@@ -72,21 +72,40 @@ export function authSplit(inner) {
   </div>`;
 }
 
+// One-time pop-up announcing the Claude connector. Dismissed for good with localStorage.
+const CHAT_MARK = `<svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="14" fill="rgba(255,255,255,.1)"/><path fill="none" stroke="#e8eefc" stroke-width="3" stroke-linejoin="round" d="M15 17h26a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H27l-7 6v-6h-5a3 3 0 0 1-3-3V20a3 3 0 0 1 3-3z"/><circle cx="21.5" cy="27" r="2.2" fill="#e8eefc"/><circle cx="28" cy="27" r="2.2" fill="#e8eefc"/><circle cx="34.5" cy="27" r="2.2" fill="#e8eefc"/></svg>`;
+const ANNOUNCE = `<div class="ann" id="ann" role="dialog" aria-modal="true" aria-labelledby="ann-h"><div class="ann-card">
+  <button class="ann-x" type="button" data-ann-close aria-label="Close">&times;</button>
+  <div class="ann-icons"><img src="/icon-512.png" alt=""><span class="ann-plus">+</span>${CHAT_MARK}</div>
+  <span class="ann-tag">New</span>
+  <h2 id="ann-h">Seatdip works in Claude now</h2>
+  <p>Add Seatdip to Claude and ask about fares in plain English. It can also add routes and change your alerts when you ask.</p>
+  <div class="ann-try">Try: "What's on sale from Atlanta for spring break?"</div>
+  <div class="ann-row"><a class="btn ghost" href="#" data-ann-close>Not now</a><a class="btn" href="/claude" data-ann-go>Show me how</a></div>
+</div></div>
+<script>(function(){var K="sd-claude-ann",a=document.getElementById("ann");if(!a)return;
+try{if(localStorage.getItem(K))return}catch(e){return}
+function done(){try{localStorage.setItem(K,"1")}catch(e){}a.classList.remove("show")}
+a.addEventListener("click",function(e){var t=e.target;if(t===a||t.closest("[data-ann-close]")){e.preventDefault();done()}else if(t.closest("[data-ann-go]"))done()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&a.classList.contains("show"))done()});
+setTimeout(function(){a.classList.add("show")},1200)})();</script>`;
+
 export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false, fit = false } = {}) {
   const items = navItems(me);
   const on = active === "you" ? "you-home" : active === "you-fares" ? "deals" : active;
   const more = [["fares", "/fares", "All fares"], ["anywhere", "/anywhere", "Anywhere on a budget"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
-    ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask Seatdip"]] : []), ["how", "/how", "How it works"]]
+    ["trends", "/trends", "Price trends"], ["guides", "/guides", "Guides"], ...(CHAT_ON ? [["chat", "/chat", "Ask Seatdip"]] : []), ["claude", "/claude", "Use in Claude"], ["how", "/how", "How it works"]]
     .filter(([k]) => !(k === "fares" && !me));
   const link = ([k, h, n, ic]) => `<a href="${h}"${on === k ? ' class="on" aria-current="page"' : ""}>${icon(ic)}<span>${n}</span></a>`;
   const plain = ([k, h, n]) => `<a href="${h}"${on === k ? ' class="on" aria-current="page"' : ""}>${n}</a>`;
   const foot = me
     ? `<div class="me"><span class="av">${esc((me.name || "?")[0].toUpperCase())}</span><span style="flex:1;min-width:0"><b>${esc(me.name || "You")}</b><br><a class="out" href="/logout">Sign out</a></span></div>`
     : `<a class="btn" href="/start">Sign up free</a><a class="btn ghost" href="/signin">Sign in</a>`;
-  const logo = `<a href="${me ? `/u/${me.token}` : "/"}" class="logo"><span class="mark">${FAVICON}</span>Seatdip</a>`;
+  // Each copy of the logo needs its own gradient ids: a hidden copy (the side nav on phones) would break the shared ones
+  const logoAt = (k) => `<a href="${me ? `/u/${me.token}` : "/"}" class="logo"><span class="mark">${FAVICON.replace(/sd(bg|glow|ln)/g, `sd$1${k}`)}</span>Seatdip</a>`;
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0b1218">
 ${description ? `<meta name="description" content="${esc(description)}"><meta property="og:description" content="${esc(description)}">` : ""}
 <meta property="og:title" content="${esc(title)}"><meta property="og:site_name" content="Seatdip">
@@ -94,13 +113,13 @@ ${description ? `<meta name="description" content="${esc(description)}"><meta pr
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <title>${esc(title)}</title><style>${CSS}</style></head>
 <body><div class="app${bare ? " bare" : ""}${fit ? " fit" : ""}">
-${bare ? "" : `<nav class="side glass" aria-label="Main">${logo}
+${bare ? "" : `<nav class="side glass" aria-label="Main">${logoAt("s")}
   <div class="navscroll"><div class="navlist">${items.map(link).join("")}</div>
   <div class="navmore"><div class="navlabel">More</div>${more.map(plain).join("")}</div></div>
   <div class="sidefoot">${foot}</div>
 </nav>`}
 <div class="content${wide ? " wide" : ""}">
-${bare ? "" : `<header class="mtop glass">${logo}
+${bare ? "" : `<header class="mtop glass">${logoAt("m")}
   <details class="menu"><summary class="icon" aria-label="Menu">${MENU}</summary>
     <div class="menu-panel">${items.map(link).join("")}<hr>${more.map(plain).join("")}<hr>${me ? `<a href="/logout">Sign out</a>` : `<a href="/signin">Sign in</a><a href="/start">Sign up free</a>`}</div>
   </details>
@@ -111,6 +130,7 @@ ${bare ? "" : `<header class="mtop glass">${logo}
   open source on <a href="https://github.com/AidenHodgson/Seatdip">GitHub</a>. <a href="/privacy">Privacy</a> &middot; <a href="/how">How it works</a></footer>
 </div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+${bare || active === "claude" ? "" : ANNOUNCE}
 <script>(function(){document.documentElement.classList.add("js");
 var T=document.getElementById("toast"),tt;
 window.sdToast=function(m,bad){T.textContent=m;T.className="toast show"+(bad?" bad":"");clearTimeout(tt);tt=setTimeout(function(){T.className="toast"},3600)};
@@ -141,7 +161,7 @@ a{color:var(--link);text-underline-offset:2px}
 .navmore{display:flex;flex-direction:column;padding-top:8px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08)}.navlabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:4px 12px 2px;font-weight:700}
 .side .navmore a{padding:6px 12px;font-size:13px;font-weight:500;color:#a6b6bf;white-space:nowrap}.side .navmore a.on{background:rgba(255,255,255,.12);color:#fff}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;padding:4px 8px 14px;white-space:nowrap}
-.mark svg{width:30px;height:30px;display:block;border-radius:9px}.mark svg rect{fill:#eef3f5}.mark svg path{fill:#0f171d}
+.mark svg{width:30px;height:30px;display:block;border-radius:8px}
 .navlist{display:flex;flex-direction:column;gap:2px}
 .side a,.side summary{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:14px;color:#c7d3d9;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer;list-style:none}
 .side summary::-webkit-details-marker{display:none}
@@ -240,6 +260,26 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .danger-zone{margin-top:12px}
 .js .note.flash{display:none}
 .js form[data-dirty] .savebtn{display:none}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}.two .card{margin:0}
+.claude-hero{display:flex;gap:18px;align-items:center}
+.addsteps{margin:0;padding-left:20px}.addsteps li{margin:0 0 10px}
+.copyrow{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.copyrow code{flex:1;min-width:0;overflow-wrap:anywhere;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.07);font-size:13px}
+.asks li{color:#dbe7ff}
+.ann{position:fixed;inset:0;z-index:120;display:none;place-items:center;padding:20px;background:rgba(3,6,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ann.show{display:grid;animation:annin .28s ease-out}
+@keyframes annin{from{opacity:0}to{opacity:1}}
+.ann-card{position:relative;width:min(420px,100%);padding:26px 24px 22px;border-radius:24px;text-align:center;
+  background:linear-gradient(160deg,rgba(30,48,92,.92),rgba(10,16,34,.94));border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.ann-card .ann-icons{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px}
+.ann-card .ann-icons img,.ann-card .ann-icons svg{width:56px;height:56px;border-radius:14px;display:block}
+.ann-card .ann-plus{color:rgba(255,255,255,.45);font-size:22px}
+.ann-card .ann-tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#7cc4ff;margin-bottom:6px}
+.ann-card h2{margin:0 0 8px;font-size:23px;letter-spacing:-.02em}
+.ann-card p{margin:0 0 16px;color:rgba(230,238,255,.75);font-size:15px;line-height:1.5}
+.ann-card .ann-try{margin:0 0 18px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:14px;color:#dbe7ff;text-align:left}
+.ann-card .ann-row{display:flex;gap:10px}.ann-card .ann-row .btn{flex:1;justify-content:center}
+.ann-x{position:absolute;top:10px;right:12px;background:none;border:0;color:rgba(255,255,255,.5);font-size:24px;line-height:1;cursor:pointer;padding:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:100;padding:11px 18px;border-radius:99px;background:rgba(14,21,28,.96);border:1px solid rgba(159,227,196,.4);color:#eef3f5;font-weight:600;font-size:14px;box-shadow:0 14px 40px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;max-width:min(560px,90vw);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{border-color:rgba(242,155,155,.5)}
 .savebar{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:90;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;border-radius:99px;background:rgba(14,21,28,.96);border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 40px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;font-weight:600;font-size:14px}

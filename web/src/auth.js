@@ -24,8 +24,25 @@ function sixDigits() {
 
 const clean = (e) => String(e || "").trim().toLowerCase().slice(0, 120);
 
+// One account for Anthropic's connector reviewers: its email gets a fixed code instead of an email.
+// Stored in settings as review_login = {"email": "...", "hash": sha256 hex of the code}. Unset = off.
+async function reviewLogin(env, email) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'review_login'").first().catch(() => null);
+  if (!row?.value) return null;
+  try {
+    const r = JSON.parse(row.value);
+    return r.email && r.hash && clean(r.email) === clean(email) ? r : null;
+  } catch { return null; }
+}
+
+async function sha256hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Returns true when a code went out (or was rate limited quietly). Never says whether the email exists.
 export async function sendCode(env, ctx, email) {
+  if (await reviewLogin(env, email)) return;
   const u = await env.DB.prepare("SELECT id, name, email FROM users WHERE email = ?").bind(clean(email)).first();
   if (!u) return;
   const recent = await env.DB.prepare(
@@ -48,6 +65,17 @@ export async function checkCode(env, email, code) {
   const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(clean(email)).first();
   const c = String(code || "").replace(/\D/g, "");
   if (!u || c.length !== 6) return "That code didn't work. Check it and try again.";
+  const review = await reviewLogin(env, u.email);
+  if (review) {
+    // A fixed code can be guessed, so 10 wrong tries locks it for an hour
+    const f = await env.DB.prepare("SELECT value, updated_at FROM settings WHERE key = 'review_fails' AND updated_at >= datetime('now', '-1 hour')").first();
+    const fails = parseInt(f?.value || "0", 10);
+    if (fails >= 10) return "Too many tries. Wait an hour and try again.";
+    if ((await sha256hex(c)) === review.hash) return u;
+    await env.DB.prepare(`INSERT INTO settings (key, value, updated_at) VALUES ('review_fails', ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).bind(String(fails + 1)).run();
+    return "That code didn't work. Check it and try again.";
+  }
   const row = await env.DB.prepare(
     `SELECT * FROM login_codes WHERE user_id = ? AND used = 0 AND created_at >= datetime('now', '-${CODE_MINUTES} minutes')
      ORDER BY id DESC LIMIT 1`).bind(u.id).first();

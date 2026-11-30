@@ -170,13 +170,15 @@ export function privacyPage(me) {
     </ul>
     <h2>Who handles it</h2>
     <p>Your account lives in a Cloudflare database. Emails are sent through Gmail. Price checks run on GitHub. Fare data comes from Google Flights. Each of these companies handles data under its own privacy policy.</p>
+    <h2>Seatdip in Claude</h2>
+    <p>If you <a href="/claude">connect Seatdip to Claude</a>, you sign in with your email and a code. Claude can then read your Seatdip routes, trips and settings and change them when you ask. We get only the requests Claude sends to look up fares or change your setup, never your conversations. The sign-in is stored with Cloudflare and you can remove it anytime from Claude's settings. Claude itself is run by Anthropic under its own privacy policy.</p>
     <h2>Your choices</h2>
     <ul class="list">
       <li><b>Pause or change alerts</b> anytime from your page.</li>
       <li><b>Delete your account</b> from Settings on your page. That removes your name, email, routes and history right away.</li>
       <li>Lost your link? <a href="/signin">Get it emailed again</a>.</li>
     </ul>
-    <p class="muted small">Questions or a deletion request you can't do yourself? Reply to any Seatdip email. Last updated November 29, 2026.</p>`;
+    <p class="muted small">Questions or a deletion request you can't do yourself? Reply to any Seatdip email. Last updated November 30, 2026.</p>`;
   return page("Privacy: Seatdip", body, { me, description: "What Seatdip collects, why, and how to delete it." });
 }
 

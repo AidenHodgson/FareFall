@@ -94,6 +94,7 @@ function Links({ signedIn }: { signedIn?: boolean }) {
       <Row first={!signedIn} left={<B>Weekends</B>} right={<Muted>›</Muted>} onPress={() => router.push("/weekends")} />
       <Row left={<B>Trip finder</B>} right={<Muted>›</Muted>} onPress={() => router.push("/finder")} />
       <Row left={<B>Explore everything</B>} right={<Muted>›</Muted>} onPress={() => router.push("/explore")} />
+      <Row left={<T style={{ color: c.muted }}>Use Seatdip in Claude</T>} right={<Muted>›</Muted>} onPress={() => WebBrowser.openBrowserAsync(`${BASE}/claude`)} />
       <Row left={<T style={{ color: c.muted }}>Privacy</T>} right={<Muted>›</Muted>} onPress={() => WebBrowser.openBrowserAsync(`${BASE}/privacy`)} />
     </Glass>
   );
