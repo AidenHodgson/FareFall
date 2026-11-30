@@ -56,8 +56,11 @@ export async function accountHome(env, user, base, msg) {
       AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today).all(),
   ]);
   const mine = new Set(active.map((w) => w.destination));
-  const sales = sortFares(fares.filter((f) => f.sale), "deal");
-  const top = (sales.length ? sales : sortFares(fares, "deal")).slice(0, 3);
+  // Lead with fares from the home airport; nearby airports only fill in if home has none
+  const fromHome = fares.filter((f) => f.origin === home);
+  const pool = fromHome.length ? fromHome : fares;
+  const sales = sortFares(pool.filter((f) => f.sale), "deal");
+  const top = (sales.length ? sales : sortFares(pool, "deal")).slice(0, 3);
   const lead = sales[0];
   const hr = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }));
   const hi = hr < 12 ? "Morning" : hr < 18 ? "Afternoon" : "Evening";
