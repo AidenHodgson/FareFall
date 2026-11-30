@@ -204,6 +204,27 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .calcard .cd{min-height:84px;padding:6px 8px}.calcard .cd .cp{font-size:15px}.cd .cto{font-size:11px;color:#c7d3d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .calcard .calhead span{padding-bottom:4px}
 .chip:has(span){border:0;padding:0;background:none}
+.setgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.setcol{display:flex;flex-direction:column;gap:16px;min-width:0}.setcol .grow{flex:1 1 auto}
+.setcol h2{margin:0 0 8px;font-size:16px}
+@media (max-width:1000px){.setgrid{grid-template-columns:minmax(0,1fr)}}
+.setrow{align-items:center}
+.switch{position:relative;flex:none;width:44px;height:26px;padding:0;border-radius:99px;border:0;background:rgba(255,255,255,.16)}
+.switch i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:#c7d3d9;transition:left .15s}
+.switch.on{background:var(--sale)}.switch.on i{left:21px;background:#0f171d}
+.ticks{display:flex;flex-wrap:wrap;gap:6px}
+.tick{display:inline-flex;flex-direction:row;cursor:pointer;color:var(--ink);font-weight:600}.tick input{position:absolute;opacity:0;pointer-events:none}
+.tick span{padding:7px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:13px;user-select:none}
+.tick span small{color:var(--muted);font-weight:500;margin-left:2px}
+.tick input:checked+span{background:#eef3f5;color:#0f171d;border-color:#eef3f5}.tick input:checked+span small{color:#4a5a63}
+.tick input:focus-visible+span{outline:2px solid #fff}
+.seg{display:flex;padding:4px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.seg label{flex:1;flex-direction:row;color:var(--ink);font-size:13px}.seg input{position:absolute;opacity:0}
+.seg span{flex:1;text-align:center;padding:7px 10px;border-radius:99px;cursor:pointer}.seg input:checked+span{background:#eef3f5;color:#0f171d}
+.danger-zone{margin-top:12px}
+@media (max-height:700px) and (min-width:1001px){.setgrid{gap:12px}.setcol{gap:12px}.setcol .panel{padding:12px 16px}.setcol .li{padding:5px 0;font-size:13px}.setcol h2{margin-bottom:4px;font-size:15px}
+  .setcol .tick span{padding:5px 10px;font-size:12px}.setcol .ticks{gap:5px}.setpage-head{padding:12px 20px!important;margin-bottom:12px!important}.setpage-head h1{font-size:19px!important}}.danger-zone summary{cursor:pointer}
+.setcol select{min-width:0}
 .cols{columns:3 300px;column-gap:16px}.cols.c2{columns:2 380px}
 .colitem{break-inside:avoid;margin:0 0 16px;display:block}.colitem h2{margin:0 0 6px;font-size:16px}
 .panel .card,.panel .routes{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;margin:10px 0 0;border-radius:0}

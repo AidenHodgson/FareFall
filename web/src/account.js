@@ -324,53 +324,82 @@ export async function accountTrips(env, user, base, msg) {
 }
 
 export async function accountSettings(env, user, base, msg) {
-  const wanted = (user.airlines || "").split(",").filter(Boolean);
+  const wanted = new Set((user.airlines || "").split(",").filter(Boolean));
   const home = await env.DB.prepare(
     "SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1"
   ).bind(user.id).first();
   const cur = home?.origin || DEFAULT_ORIGIN;
   const options = [...new Set([...SIGNUP_ORIGINS, cur])].sort((a, b) => (CITY[a] || a).localeCompare(CITY[b] || b));
+  const near = NEARBY[cur] || [];
+  const chosenNear = new Set((user.nearby || "").split(",").filter(Boolean));
+  const mode = user.airline_mode || "prefer";
+  const since = user.created_at ? new Date(user.created_at.replace(" ", "T") + "Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  const hid = `<input type="hidden" name="back" value="settings">`;
+  const sw = (on, action, label, sub) => `<form method="post" action="${base}/${action}" class="li setrow">${hid}
+      <span><b>${label}</b><br><span class="small muted">${sub}</span></span>
+      <button class="switch${on ? " on" : ""}" aria-label="${on ? "Turn off" : "Turn on"} ${label}"><i></i></button></form>`;
+  const tick = (name, value, on, text, extra = "") => `<label class="tick"><input type="checkbox" name="${name}" value="${value}"${on ? " checked" : ""}><span>${text}${extra ? ` <small>${extra}</small>` : ""}</span></label>`;
   const body = `
-    <h1>Settings</h1>
-    <h2>Home airport</h2>
-    <form method="post" action="${base}/home" class="card stack">
-      <input type="hidden" name="back" value="settings">
-      <label>Fly from <select name="origin">${options.map((c) => `<option value="${c}"${c === cur ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
-      <p class="muted small" style="margin:0">Moves your ${home?.n || 0} routes from ${esc(CITY[cur] || cur)} to the new airport. Their settings stay the same.</p>
-      <button>Change home airport</button>
-    </form>
-    <h2>Email</h2>
-    <div class="card">
-      <div class="toggle"><div><b>Sale emails ${user.active ? "on" : "paused"}</b><div class="muted small">To ${esc(user.email)}, only for big sales</div></div>
-        <form method="post" action="${base}/alerts"><input type="hidden" name="back" value="settings"><button class="${user.active ? "ghost " : ""}small">${user.active ? "Pause" : "Turn on"}</button></form></div>
-      <div class="toggle"><div><b>Check-in email ${user.digest ? "on" : "off"}</b><div class="muted small">Sunday and Wednesday at 10 AM: proof it's running and the closest fares</div></div>
-        <form method="post" action="${base}/digest"><input type="hidden" name="back" value="settings"><button class="ghost small">${user.digest ? "Turn off" : "Turn on"}</button></form></div>
-    </div>
-    <h2 id="school">School breaks</h2>
-    <form method="post" action="${base}/school" class="card stack">
-      <input type="hidden" name="back" value="settings">
-      <label>Your school ${schoolSelect("school", user.school || "")}</label>
-      <label class="inline"><input type="checkbox" name="breaks_only" value="1"${user.breaks_only ? " checked" : ""}> Only email me about trips that fit my breaks</label>
-      <p class="muted small" style="margin:0">With a school picked, Seatdip also checks the first day of each break on your routes and shows your breaks on the <a href="/calendar">calendar</a>.</p>
-      <button>Save</button>
-    </form>
-    <h2 id="nearby">Nearby airports</h2>
-    ${nearbyForm(user, base, cur)}
-    <h2 id="airlines">Airlines</h2>
-    ${airlineForm(user, base, wanted)}
-    <h2>This device</h2>
-    <div class="card">
-      <div class="toggle"><div><b>Your page link</b><div class="muted small">It's your login. Bookmark it, and don't share it.</div></div></div>
-      <div class="toggle"><div><b>Sign out here</b><div class="muted small">The site stops remembering you on this device. Your link still works.</div></div>
-        <a class="btn ghost small" href="/logout">Sign out</a></div>
-    </div>
-    <h2>Delete account</h2>
-    <form method="post" action="${base}/delete" class="card stack">
-      <p class="muted small" style="margin:0">Removes your name, email, routes, settings and alert history right away. This can't be undone. <a href="/privacy">Privacy</a></p>
-      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my Seatdip account</label>
-      <button class="danger">Delete my account</button>
-    </form>`;
-  return shell(user, base, "settings", "Settings", panels(body.replace("<h1>Settings</h1>", `<section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px"><div class="small muted">Settings &middot; signed in as ${esc(user.email)}</div><h1 style="font-size:24px;margin:4px 0 0">Your account, where you fly from, and what Seatdip knows about you.</h1></section>`), 3), msg, true);
+    <section class="glass panel setpage-head" style="border-radius:26px;padding:18px 24px;margin-bottom:16px">
+      <div class="small muted">Settings &middot; signed in as ${esc(user.email)}</div>
+      <h1 style="font-size:24px;margin:4px 0 0">Your account, where you fly from, and how Seatdip reaches you.</h1>
+    </section>
+    <div class="setgrid">
+      <div class="setcol">
+        <section class="glass panel"><h2>Account</h2>
+          <div class="li"><span class="muted">Name</span><b>${esc(user.name)}</b></div>
+          <div class="li"><span class="muted">Email</span><b>${esc(user.email)}</b></div>
+          <div class="li"><span class="muted">Sign in</span><b>Email code</b></div>
+          ${since ? `<div class="li"><span class="muted">Member since</span><b>${since}</b></div>` : ""}
+        </section>
+        <section class="glass panel"><h2>Emails</h2>
+          ${sw(user.active, "alerts", "Sale emails", "Only big sales on your routes")}
+          ${sw(user.digest, "digest", "Check-in emails", "Sun and Wed, 10 AM, closest fares")}
+        </section>
+        <section class="glass panel grow"><h2>This device</h2>
+          <div class="li"><span><b>Sign out here</b><br><span class="small muted">Your email link still works</span></span><a class="btn ghost small" href="/logout">Sign out</a></div>
+          <details class="danger-zone"><summary class="small muted">Delete my account</summary>
+            <form method="post" action="${base}/delete" class="stack" style="margin-top:10px">
+              <p class="small muted" style="margin:0">Removes your name, email, routes and history right away. This can't be undone.</p>
+              <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete everything</label>
+              <button class="danger small">Delete my account</button>
+            </form></details>
+        </section>
+      </div>
+      <div class="setcol">
+        <section class="glass panel"><h2>Home airport</h2>
+          <form method="post" action="${base}/home" class="row nowrap" style="gap:8px">${hid}
+            <select name="origin" aria-label="Home airport">${options.map((c) => `<option value="${c}"${c === cur ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select>
+            <button class="small">Save</button></form>
+          <div class="small muted" style="margin-top:8px">Moves your ${home?.n || 0} routes to the new airport.</div>
+        </section>
+        <section class="glass panel" id="nearby"><h2>Nearby airports</h2>
+          ${near.length ? `<form method="post" action="${base}/nearby" class="stack" style="gap:10px">${hid}
+            <div class="small muted">Also check these. You only hear about one when it beats ${esc(CITY[cur] || cur)} by:</div>
+            <div class="ticks">${near.map(([c, h]) => tick("airport", c, chosenNear.has(c), esc(CITY[c] || c), `${h}h`)).join("")}</div>
+            <div class="row nowrap" style="gap:8px"><select name="savings" aria-label="Minimum savings">${NEARBY_SAVINGS.map((v) => `<option value="${v}"${v === (user.nearby_savings || 150) ? " selected" : ""}>$${v} or more cheaper</option>`).join("")}</select><button class="small">Save</button></div>
+          </form>` : `<div class="small muted">No nearby airports listed for ${esc(CITY[cur] || cur)} yet.</div>`}
+        </section>
+        <section class="glass panel grow" id="school"><h2>School <span class="muted small" style="font-weight:500">optional</span></h2>
+          <form method="post" action="${base}/school" class="stack" style="gap:10px">${hid}
+            <div class="row nowrap" style="gap:8px">${schoolSelect("school", user.school || "")}<button class="small">Save</button></div>
+            <label class="inline small"><input type="checkbox" name="breaks_only" value="1"${user.breaks_only ? " checked" : ""}> Only email me about trips that fit my breaks</label>
+            <div class="small muted">Adds your break dates to the calendar.</div>
+          </form>
+        </section>
+      </div>
+      <div class="setcol">
+        <section class="glass panel grow" id="airlines"><h2>Airlines</h2>
+          <form method="post" action="${base}/airlines" class="stack" style="gap:12px">${hid}
+            <div class="small muted">Pick the ones you'd fly, or none for any airline. Partners count too.</div>
+            <div class="ticks">${AIRLINES.map(([c, n]) => tick("airline", c, wanted.has(c), esc(n))).join("")}</div>
+            <div class="seg"><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label></div>
+            <button>Save airlines</button>
+          </form>
+        </section>
+      </div>
+    </div>`;
+  return shell(user, base, "settings", "Settings", body, msg, true);
 }
 
 export async function loadUser(env, user) {
