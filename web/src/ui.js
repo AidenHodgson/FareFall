@@ -52,7 +52,7 @@ ${description ? `<meta name="description" content="${esc(description)}">` : ""}
 function flipTheme(){var d=document.documentElement,dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.dataset.theme)}catch(e){}}</script></head>
 <body><main class="${wide ? "wide" : ""}">
 <header class="top">
-  <a href="/" class="logo"><span class="mark">${FAVICON}</span>Flightwatch</a>
+  <a href="/" class="logo"><span class="mark">${FAVICON}</span>FareFall</a>
   <nav class="links">${items.map(link).join("")}</nav>
   <div class="acct">${account}
     <button class="icon theme" onclick="flipTheme()" aria-label="Switch light or dark mode" title="Light or dark">${MOON}</button>

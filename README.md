@@ -1,6 +1,8 @@
-# Flightwatch
+# FareFall
 
-Free flight deal alerts for you and a few friends. Flightwatch checks Google Flights every 3 hours for the routes you care about, learns what each route normally costs, and emails you when a fare drops well below normal.
+(Formerly Flightwatch. The old flightwatch.aidentjhodgson.workers.dev address forwards here; `web/redirect/` is that tiny forwarder.)
+
+Free flight deal alerts for you and a few friends. FareFall checks Google Flights every 3 hours for the routes you care about, learns what each route normally costs, and emails you when a fare drops well below normal.
 
 It's a small, open-source take on paid deal services like Thrifty Traveler or Going. It won't catch everything a human deal team does (see [Limits](#limits)), but it costs nothing to run.
 
@@ -8,8 +10,8 @@ It's a small, open-source take on paid deal services like Thrifty Traveler or Go
 
 1. **You add people, they pick routes.** You add someone from the admin page and send them their private link. On their settings page they add routes (like ATL to Rome for 5 to 10 nights, any time in the next 6 months), pick a cabin, set how big a drop counts as a deal, set a max price, or pause alerts.
 2. **A check runs every 3 hours on GitHub Actions.** Every unique route is searched once, even if several people watch it. Departure dates are sampled every 10 days across the window.
-3. **Prices are saved** to a free Cloudflare D1 database, so Flightwatch builds a price history for each route.
-4. **Only sales get emailed**, each with a "Manage your routes" button that opens that person's settings page. A fare counts as a sale when it's **below the usual price range Google shows for that trip and at least 30% under its typical price** (the same numbers behind Google Flights' "prices are currently low" note). Because Google supplies those numbers on every search, sales can be spotted from the very first run. If Google ever leaves them out, Flightwatch falls back to its own price history, and only calls something a sale once a route has 3 days of history. Each person gets one email with all their sales, and the same deal isn't sent twice in a week unless the price drops another 10%. (You can also set a max price per route if you want an alert whenever it's under a number, sale or not. It's off by default.)
+3. **Prices are saved** to a free Cloudflare D1 database, so FareFall builds a price history for each route.
+4. **Only sales get emailed**, each with a "Manage your routes" button that opens that person's settings page. A fare counts as a sale when it's **below the usual price range Google shows for that trip and at least 30% under its typical price** (the same numbers behind Google Flights' "prices are currently low" note). Because Google supplies those numbers on every search, sales can be spotted from the very first run. If Google ever leaves them out, FareFall falls back to its own price history, and only calls something a sale once a route has 3 days of history. Each person gets one email with all their sales, and the same deal isn't sent twice in a week unless the price drops another 10%. (You can also set a max price per route if you want an alert whenever it's under a number, sale or not. It's off by default.)
 
 Prices come from [fli](https://github.com/punitarani/fli), an open-source library that reads Google Flights the way a browser does. There's no official Google Flights API, so if Google changes its site, a run may fail until fli is updated.
 
@@ -31,7 +33,7 @@ Then create an API token at **My Profile > API Tokens > Create Token > Custom to
 
 Pick one:
 
-- **Gmail (easiest, free, no extra service):** make a dedicated Gmail account (like `yourname.flightwatch@gmail.com`), turn on 2-step verification, then create an [app password](https://myaccount.google.com/apppasswords). Use `smtp.gmail.com`, port `587`, that Gmail address as the user, and the app password. Gmail allows about 500 emails a day.
+- **Gmail (easiest, free, no extra service):** make a dedicated Gmail account (like `yourname.farefall@gmail.com`), turn on 2-step verification, then create an [app password](https://myaccount.google.com/apppasswords). Use `smtp.gmail.com`, port `587`, that Gmail address as the user, and the app password. Gmail allows about 500 emails a day.
 - **Resend:** create an API key at [resend.com](https://resend.com). To email anyone besides yourself you'll need to verify a domain you own.
 
 ### 4. Add GitHub secrets
@@ -51,15 +53,15 @@ In your repo, go to **Settings > Secrets and variables > Actions** and add:
 | `FROM_EMAIL` | The address alerts come from (optional with Gmail) |
 | `BASECAMP_URL`, `BASECAMP_POST_TOKEN` | Optional. Sends alerts for users marked "Basecamp" to a [Basecamp](#basecamp-pings-optional) app instead of email |
 
-Also add a repo **variable** (same page, Variables tab) named `SITE_URL` once the settings page is live (step 5), like `https://flightwatch.yourname.workers.dev`. It's used for the links in emails.
+Also add a repo **variable** (same page, Variables tab) named `SITE_URL` once the settings page is live (step 5), like `https://farefall.yourname.workers.dev`. It's used for the links in emails.
 
 Optional: add a repo **variable** `SAMPLE_EVERY_DAYS` (default `10`). Lower means more dates checked and a slower run.
 
 ### 5. Put the settings page online
 
-Go to **Actions > Deploy settings page > Run workflow**. It deploys the page to Cloudflare Workers, a free hosting service, and the run log shows its address (something like `https://flightwatch.yourname.workers.dev`). Save that as the `SITE_URL` variable from step 4.
+Go to **Actions > Deploy settings page > Run workflow**. It deploys the page to Cloudflare Workers, a free hosting service, and the run log shows its address (something like `https://farefall.yourname.workers.dev`). Save that as the `SITE_URL` variable from step 4.
 
-Then give the admin page a password. Make a long random one (`python -c "import secrets; print(secrets.token_urlsafe(24))"`) and add it in Cloudflare under **Workers & Pages > flightwatch > Settings > Variables and Secrets** as a secret named `ADMIN_KEY` (or run `cd web && npx wrangler secret put ADMIN_KEY`). It stays set across deploys.
+Then give the admin page a password. Make a long random one (`python -c "import secrets; print(secrets.token_urlsafe(24))"`) and add it in Cloudflare under **Workers & Pages > farefall > Settings > Variables and Secrets** as a secret named `ADMIN_KEY` (or run `cd web && npx wrangler secret put ADMIN_KEY`). It stays set across deploys.
 
 It redeploys on its own whenever anything in `web/` changes.
 
@@ -95,7 +97,7 @@ python -m flightwatch.manage pause-watch 3
 
 ### 7. Test it
 
-Go to **Actions > Check flights > Run workflow** and tick **Also send everyone a short test email**. Everyone gets a short "Flightwatch is set up" note (no fares) so you know email works. After that it runs on its own every 3 hours. A deal only gets sent once a week unless the price drops another 10%, so frequent checks won't spam anyone.
+Go to **Actions > Check flights > Run workflow** and tick **Also send everyone a short test email**. Everyone gets a short "FareFall is set up" note (no fares) so you know email works. After that it runs on its own every 3 hours. A deal only gets sent once a week unless the price drops another 10%, so frequent checks won't spam anyone.
 
 Sale alerts can start from the first run, since Google supplies each trip's typical price.
 
@@ -112,7 +114,7 @@ Everything public is free to browse with no account:
 
 With an account (your private link is your login, and the site remembers you on that device):
 
-- **`/u/<token>`** home: what Flightwatch is looking for on your behalf, your best fares, and sale emails you've gotten.
+- **`/u/<token>`** home: what FareFall is looking for on your behalf, your best fares, and sale emails you've gotten.
 - **`/u/<token>/fares`**, **`/routes`** (edit, add, route packs) and **`/settings`** (email, airlines, sign out on this device).
 
 ## Sign-up
@@ -170,7 +172,7 @@ Every hour, on Cloudflare (separate from GitHub), the Worker checks that a price
 
 ## If email stops working
 
-Prices are always saved, and any sale that couldn't be sent waits and goes out on the next run that can send. Flightwatch also opens one GitHub issue called "Flightwatch can't send email" with the exact reason and the waiting deals. GitHub notifies you about it, and it closes itself once email works again. The issue never includes anyone's email address.
+Prices are always saved, and any sale that couldn't be sent waits and goes out on the next run that can send. FareFall also opens one GitHub issue called "FareFall can't send email" with the exact reason and the waiting deals. GitHub notifies you about it, and it closes itself once email works again. The issue never includes anyone's email address.
 
 The usual Gmail problem is "rejected the login" (error 535). That means the app password doesn't belong to the `SMTP_USER` account. App passwords are tied to whichever Google account was signed in when you made it, so on a phone that's signed in to several accounts, switch to the sender account first (tap your profile picture at myaccount.google.com), make sure 2-Step Verification is on, create the app password, and update `SMTP_PASSWORD`.
 
@@ -185,7 +187,7 @@ GitHub Actions is the easy default, but you can run the checker anywhere with Py
 ```bash
 pip install -r requirements.txt
 # put the same secrets in a .env file or your shell, then add a cron job:
-17 */3 * * * cd /path/to/Flightwatch && python -m flightwatch.main
+17 */3 * * * cd /path/to/FareFall && python -m flightwatch.main
 ```
 
 Turn off the GitHub schedule (delete the `schedule:` lines in `.github/workflows/check.yml`) so both don't run.

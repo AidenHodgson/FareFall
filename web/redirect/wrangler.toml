@@ -1,0 +1,8 @@
+# The old flightwatch.aidentjhodgson.workers.dev address. It only forwards every
+# link (sign-in links in old emails, bookmarks) to the FareFall site.
+name = "flightwatch"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = []

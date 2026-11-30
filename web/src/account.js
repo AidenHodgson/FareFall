@@ -1,5 +1,5 @@
 // A person's pages. Their private link is their login: /u/<token>/...
-//   /u/<token>           home: what Flightwatch looks for, sales you got, your best fares
+//   /u/<token>           home: what FareFall looks for, sales you got, your best fares
 //   /u/<token>/fares     best current fare on each of your routes
 //   /u/<token>/routes    add, edit and remove routes, route packs
 //   /u/<token>/settings  alerts, check-in email, airlines, sign out on this device
@@ -49,7 +49,7 @@ export async function accountHome(env, user, base, msg) {
       <span>Checked ${ago(checkedAt)}</span><span>${onSale ? `<b style="color:var(--sale)">${onSale} of your routes on sale</b>` : "No sales on your routes right now"}</span></div>
 
     <div class="card looking">
-      <div class="row between"><b>What Flightwatch is looking for</b><a class="small" href="${base}/routes">Edit</a></div>
+      <div class="row between"><b>What FareFall is looking for</b><a class="small" href="${base}/routes">Edit</a></div>
       <dl>
         <dt>Routes</dt><dd>${active.length} from ${origins.map((o) => esc(CITY[o] || o)).join(", ") || "-"}${watches.length > active.length ? ` <span class="muted">(${watches.length - active.length} paused)</span>` : ""}
           <div class="tags">${Object.entries(byRegion).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<span class="tag">${regionNames[r] || r} ${n}</span>`).join("")}</div></dd>
@@ -75,7 +75,7 @@ export async function accountHome(env, user, base, msg) {
       <a class="card" href="/deals"><b>Everything on sale</b><span class="muted small">Across every route</span></a>
       <a class="card" href="${base}/settings"><b>Settings</b><span class="muted small">Alerts, airlines, check-in</span></a>
     </div>`;
-  return shell(user, base, "home", "Your Flightwatch", body, msg);
+  return shell(user, base, "home", "Your FareFall", body, msg);
 }
 
 export async function accountFares(env, user, base, url, msg) {
@@ -163,7 +163,7 @@ export async function accountSettings(env, user, base, msg) {
     <h2>Delete account</h2>
     <form method="post" action="${base}/delete" class="card stack">
       <p class="muted small" style="margin:0">Removes your name, email, routes, settings and alert history right away. This can't be undone. <a href="/privacy">Privacy</a></p>
-      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my Flightwatch account</label>
+      <label class="inline"><input type="checkbox" name="confirm" value="yes" required> Yes, delete my FareFall account</label>
       <button class="danger">Delete my account</button>
     </form>`;
   return shell(user, base, "settings", "Settings", body, msg);

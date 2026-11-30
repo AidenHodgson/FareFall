@@ -1,4 +1,4 @@
--- Flightwatch schema for Cloudflare D1 (SQLite)
+-- FareFall schema for Cloudflare D1 (SQLite)
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,

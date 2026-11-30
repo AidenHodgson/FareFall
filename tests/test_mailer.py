@@ -66,6 +66,6 @@ def test_empty_password(smtp, monkeypatch):
 
 
 
-def test_from_uses_login_account_with_flightwatch_name(smtp, monkeypatch):
-    monkeypatch.setenv("FROM_EMAIL", "Flightwatch <other@example.com>")
-    assert mailer._sender() == "Flightwatch <sender@example.com>"
+def test_from_uses_login_account_with_farefall_name(smtp, monkeypatch):
+    monkeypatch.setenv("FROM_EMAIL", "FareFall <other@example.com>")
+    assert mailer._sender() == "FareFall <sender@example.com>"

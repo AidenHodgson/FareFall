@@ -1,5 +1,5 @@
 {
-  "name": "flightwatch-web",
+  "name": "farefall-web",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

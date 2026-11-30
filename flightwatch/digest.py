@@ -1,4 +1,4 @@
-"""Check-in email: proof Flightwatch is running, even when there are no sales.
+"""Check-in email: proof FareFall is running, even when there are no sales.
 
 Sent Sunday and Wednesday at 10 AM New York time to people with digest turned on.
 GitHub sometimes skips scheduled runs, so the workflow tries several times that
@@ -61,14 +61,14 @@ def _when(utc_text):
 def render(user, runs, sales, closest, since_label, manage_url):
     n_runs = runs["runs"] or 0
     if n_runs == 0:
-        subject = "Flightwatch hasn't checked prices lately"
+        subject = "FareFall hasn't checked prices lately"
         headline = "Heads up: no price checks ran."
         status = (f"No checks have run since {since_label}. Open the Actions tab in the "
-                  "Flightwatch repo on GitHub to see what's wrong.")
+                  "FareFall repo on GitHub to see what's wrong.")
     else:
-        subject = (f"Flightwatch check-in: {len(sales)} sale{'s' if len(sales) != 1 else ''} sent"
-                   if sales else "Flightwatch check-in: running, no sales yet")
-        headline = "All good, Flightwatch is running." if not sales else "All good, and you got sales."
+        subject = (f"FareFall check-in: {len(sales)} sale{'s' if len(sales) != 1 else ''} sent"
+                   if sales else "FareFall check-in: running, no sales yet")
+        headline = "All good, FareFall is running." if not sales else "All good, and you got sales."
         status = (f"{n_runs} price checks since {since_label}, {runs['prices']:,} fares looked at. "
                   f"Last check: {_when(runs['last'])}.")
 

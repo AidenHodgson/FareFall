@@ -27,7 +27,7 @@ function signupBlock(open, msg) {
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
       <div class="row between"><h2 style="margin:0">Get free sale alerts</h2><a class="small" href="/signin">Already signed up? Sign in</a></div>
       ${open ? `
-      <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means Flightwatch emails you when a route you care about goes on sale. No password: we email you a link that works as your login.</p>
+      <p class="muted" style="margin-top:0">Optional. Everything on this site is free to browse. An account just means FareFall emails you when a route you care about goes on sale. No password: we email you a link that works as your login.</p>
       <form method="post" action="/signup" class="stack">
         <div class="row">
           <label>First name <input name="name" required maxlength="40" autocomplete="given-name"></label>
@@ -64,7 +64,7 @@ export async function landingPage(env, url, me) {
       <div>
         <div class="eyebrow">Free flight sale alerts &middot; ${SIGNUP_ORIGINS.length} home airports</div>
         <h1 class="display">Catch the big flight sales without hunting for them.</h1>
-        <p class="lede big">Flightwatch checks Google Flights every few hours across ${fares.length} routes and months of dates, and compares every fare to its normal price. Browse it all free, no account needed. Sign up only if you want an email when a sale hits.</p>
+        <p class="lede big">FareFall checks Google Flights every few hours across ${fares.length} routes and months of dates, and compares every fare to its normal price. Browse it all free, no account needed. Sign up only if you want an email when a sale hits.</p>
         <div class="row"><a class="btn big" href="/deals">See today's deals</a><a class="btn big ghost" href="#signup">Get free alerts</a></div>
         ${me ? "" : `<p class="muted small" style="margin:10px 0 0">Already have alerts? <a href="/signin">Sign in</a></p>`}
         <div class="stats">
@@ -91,9 +91,9 @@ export async function landingPage(env, url, me) {
     <p style="margin-top:12px"><a href="/how">More on how it works &rsaquo;</a></p>
 
     ${me ? "" : signupBlock(week?.open !== "0", url.searchParams.get("m"))}`;
-  return page("Flightwatch: free flight sale alerts", body, {
+  return page("FareFall: free flight sale alerts", body, {
     wide: true, me, active: "",
-    description: "Free flight sale alerts. Flightwatch checks Google Flights every few hours and shows which fares are way below normal. Browse free, no account needed.",
+    description: "Free flight sale alerts. FareFall checks Google Flights every few hours and shows which fares are way below normal. Browse free, no account needed.",
   });
 }
 
@@ -124,7 +124,7 @@ export async function dealsPage(env, url, me) {
     ${c.length ? `<div class="fares">${c.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">None right now.</div>`}
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Get these in your inbox</b>
       <p class="muted small" style="margin:6px 0 12px">Free. Only big sales on the routes you pick.</p><a class="btn" href="/#signup">Get free alerts</a></div>`}`;
-  return page("Deals: Flightwatch", body, { wide: true, me, active: "deals", description: "Flights on sale right now, compared to Google's typical price." });
+  return page("Deals: FareFall", body, { wide: true, me, active: "deals", description: "Flights on sale right now, compared to Google's typical price." });
 }
 
 export function signinPage(url, me) {
@@ -134,18 +134,18 @@ export function signinPage(url, me) {
       ${msg ? `<div class="note">${esc(msg)}</div>` : ""}
       <h1>Sign in</h1>
       ${me ? `<p class="lede">You're signed in on this device as ${esc(me.name)}.</p><a class="btn big" href="/u/${me.token}">Go to your page</a>` : `
-      <p class="lede">Flightwatch doesn't use passwords. Enter your email and we'll send your sign-in link. After you open it once, this device remembers you.</p>
+      <p class="lede">FareFall doesn't use passwords. Enter your email and we'll send your sign-in link. After you open it once, this device remembers you.</p>
       <form method="post" action="/link" class="card stack">
         <label>Email <input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
         <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
         <input type="hidden" name="from" value="signin">
         <button class="big">Email me my sign-in link</button>
       </form>
-      <p class="muted small">Tip: every Flightwatch email has a "Your page" link that signs you in too.</p>
+      <p class="muted small">Tip: every FareFall email has a "Your page" link that signs you in too.</p>
       <div class="card" style="margin-top:18px"><b>New here?</b> <span class="muted">Alerts are free and take 30 seconds.</span>
         <div style="margin-top:10px"><a class="btn" href="/#signup">Sign up free</a> <a class="btn ghost" href="/deals">Just browse deals</a></div></div>`}
     </div>`;
-  return page("Sign in: Flightwatch", body, { me, active: "signin" });
+  return page("Sign in: FareFall", body, { me, active: "signin" });
 }
 
 export function privacyPage(me) {
@@ -174,14 +174,14 @@ export function privacyPage(me) {
       <li><b>Delete your account</b> from Settings on your page. That removes your name, email, routes and history right away.</li>
       <li>Lost your link? <a href="/signin">Get it emailed again</a>.</li>
     </ul>
-    <p class="muted small">Questions or a deletion request you can't do yourself? Reply to any Flightwatch email. Last updated November 29, 2026.</p>`;
-  return page("Privacy: Flightwatch", body, { me, description: "What Flightwatch collects, why, and how to delete it." });
+    <p class="muted small">Questions or a deletion request you can't do yourself? Reply to any FareFall email. Last updated November 29, 2026.</p>`;
+  return page("Privacy: FareFall", body, { me, description: "What FareFall collects, why, and how to delete it." });
 }
 
 export async function aboutPage(env, me) {
   const { fares } = await liveData(env);
   const body = `
-    <h1>How Flightwatch works</h1>
+    <h1>How FareFall works</h1>
     <p class="lede">A free, automatic way to catch big flight sales. Built as a side project, open source, no ads.</p>
 
     <h2>What it watches</h2>
@@ -211,13 +211,13 @@ export async function aboutPage(env, me) {
     <h2>Questions</h2>
     <div class="faq">
       <details><summary>Do I need an account?</summary><p>No. Deals, all fares and every route page are free to browse. An account only adds email alerts.</p></details>
-      <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Flightwatch is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
-      <details><summary>Do I book through Flightwatch?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
+      <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. FareFall is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
+      <details><summary>Do I book through FareFall?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
       <details><summary>How fresh are the prices?</summary><p>Checked about every 3 hours. Sale fares can disappear within hours, so check soon when you see one.</p></details>
       <details><summary>Which home airports work?</summary><p>${SIGNUP_ORIGINS.length} so far: ${SIGNUP_ORIGINS.map((c) => esc(CITY[c] || c)).join(", ")}. Pick yours when you sign up, and change it anytime in your settings.</p></details>
       <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
     </div>
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Ready for sale alerts?</b>
       <p class="muted small" style="margin:6px 0 12px">Free, takes 30 seconds, no password.</p><a class="btn" href="/#signup">Sign up free</a></div>`}`;
-  return page("How it works: Flightwatch", body, { me, active: "how", description: "How Flightwatch finds big flight sales using Google's typical prices and 60-day history." });
+  return page("How it works: FareFall", body, { me, active: "how", description: "How FareFall finds big flight sales using Google's typical prices and 60-day history." });
 }

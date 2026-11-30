@@ -18,4 +18,4 @@ jobs:
           workingDirectory: web
 # ADMIN_KEY lives on the Worker itself and survives deploys. Set it once with:
 #   cd web && npx wrangler secret put ADMIN_KEY
-# or in Cloudflare: Workers & Pages > flightwatch > Settings > Variables and Secrets
+# or in Cloudflare: Workers & Pages > farefall > Settings > Variables and Secrets

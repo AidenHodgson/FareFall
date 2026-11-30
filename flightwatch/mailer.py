@@ -34,7 +34,7 @@ def _sender():
     user = _env("SMTP_USER")
     if _env("SMTP_HOST") and user and addr.lower() != user.lower():
         addr = user
-    return formataddr((name or "Flightwatch", addr or user))
+    return formataddr((name or "FareFall", addr or user))
 
 
 class EmailLoginError(Exception):
@@ -161,7 +161,7 @@ def button(link, label, primary=True):
 
 
 def layout(preheader, heading, sub, inner, manage_url=None, why=""):
-    """Every Flightwatch email: logo bar, heading, content, footer with links."""
+    """Every FareFall email: logo bar, heading, content, footer with links."""
     s = site()
     links = []
     if manage_url:
@@ -177,7 +177,7 @@ def layout(preheader, heading, sub, inner, manage_url=None, why=""):
   <tr><td style="padding:4px 4px 20px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
       <td style="font-size:16px;font-weight:800;color:{INK}">
-        <span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background:{INK};color:#fff;border-radius:7px;font-size:14px;margin-right:6px">&#9992;</span>Flightwatch</td>
+        <span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background:{INK};color:#fff;border-radius:7px;font-size:14px;margin-right:6px">&#9992;</span>FareFall</td>
       {f'<td align="right" style="font-size:13px"><a href="{s}" style="color:{MUTED};text-decoration:none">{s.replace("https://", "")}</a></td>' if s else ''}
     </tr></table>
   </td></tr>
@@ -315,18 +315,18 @@ def render(name, deals, manage_url=None):
 
 def render_setup(name, routes, manage_url=None):
     """Test email: confirms email works, no fares."""
-    subject = "Flightwatch is set up"
-    inner = panel(f"You're watching <b>{routes} route{'s' if routes != 1 else ''}</b>. Flightwatch checks them every few hours "
+    subject = "FareFall is set up"
+    inner = panel(f"You're watching <b>{routes} route{'s' if routes != 1 else ''}</b>. FareFall checks them every few hours "
                   "and only emails you when a fare is truly on sale. It's normal for days or weeks to pass between sales."
                   + (f"<div style='margin-top:14px'>{button(manage_url, 'Open your page')}</div>" if manage_url else ""))
-    html = layout("Email is working.", "Email is working.", f"Hi {name}, this is a quick test from Flightwatch.", inner, manage_url)
+    html = layout("Email is working.", "Email is working.", f"Hi {name}, this is a quick test from FareFall.", inner, manage_url)
     text = f"Hi {name},\n\nEmail is working. You're watching {routes} routes." + (f"\n\nYour page: {manage_url}" if manage_url else "")
     return subject, html, text
 
 
 def render_welcome(name, link, routes, origin, site_url=""):
     """Sent after someone signs up. Opening the link confirms the account."""
-    subject = "Confirm your Flightwatch account"
+    subject = "Confirm your FareFall account"
     steps = "".join(
         f"<tr><td valign='top' style='padding:8px 12px 8px 0'><span style='display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;"
         f"border-radius:999px;background:{INK};color:#fff;font-size:13px;font-weight:700'>{n}</span></td>"
@@ -341,7 +341,7 @@ def render_welcome(name, link, routes, origin, site_url=""):
                   f"<table role='presentation' cellpadding='0' cellspacing='0' style='margin-top:14px'>{steps}</table>")
     html = layout("Tap to turn on your flight sale alerts.", f"Welcome, {name}.", "One tap and your free flight sale alerts are on.",
                   inner, None, "Didn't sign up? Just ignore this. Unconfirmed accounts are deleted after a week.")
-    text = (f"Hi {name},\n\nThanks for signing up for Flightwatch, free alerts for big flight sales.\n\n"
+    text = (f"Hi {name},\n\nThanks for signing up for FareFall, free alerts for big flight sales.\n\n"
             f"Open this link to turn on your alerts. It's also your login, so keep it and don't share it:\n{link}\n\n"
             f"You start with {routes} routes from {city(origin)}. We only email you for big sales: below the usual range, "
             "30%+ off and $150+ saved.\n\nDidn't sign up? Ignore this and the account is deleted in a week.")
@@ -349,23 +349,23 @@ def render_welcome(name, link, routes, origin, site_url=""):
 
 
 def render_link(name, link):
-    subject = "Your Flightwatch link"
+    subject = "Your FareFall link"
     inner = panel(f"{button(link, 'Open my page')}<div style='color:{MUTED};font-size:14px;margin-top:6px'>"
                   "It's your login, so don't share it. Didn't ask for this? You can ignore it.</div>")
-    html = layout("Here's the link to your Flightwatch page.", "Here's your link.", f"Hi {name}, tap below to open your Flightwatch page.", inner)
-    text = f"Hi {name},\n\nHere's your Flightwatch page. It's your login, so don't share it:\n{link}\n\nDidn't ask for this? You can ignore it."
+    html = layout("Here's the link to your FareFall page.", "Here's your link.", f"Hi {name}, tap below to open your FareFall page.", inner)
+    text = f"Hi {name},\n\nHere's your FareFall page. It's your login, so don't share it:\n{link}\n\nDidn't ask for this? You can ignore it."
     return subject, html, text
 
 
 def render_watchdog(name, reason, site_url=""):
     """To the admin when price checks look stuck."""
-    subject = "Flightwatch: price checks need a look"
+    subject = "FareFall: price checks need a look"
     gh = "https://github.com/AidenHodgson/Flightwatch/actions"
     inner = panel(f"{chip('Needs attention', RED, RED_SOFT)}<div style='margin-top:8px'>{reason}</div>"
                   f"<div style='margin-top:14px'>{button(gh, 'Open GitHub Actions')}</div>"
                   f"<div style='color:{MUTED};font-size:14px;margin-top:6px'>The run logs show what went wrong. "
                   "Nothing is lost: sales that couldn't be checked or sent get picked up by the next good run.</div>")
-    html = layout(reason, "Price checks need a look.", f"Hi {name}, this is Flightwatch's watchdog.", inner, None,
+    html = layout(reason, "Price checks need a look.", f"Hi {name}, this is FareFall's watchdog.", inner, None,
                   "You get this at most twice a day, only while something is wrong.")
     text = f"Hi {name},\n\n{reason}\n\nCheck the run logs: {gh}"
     return subject, html, text

@@ -1,4 +1,4 @@
-// Start a GitHub Actions workflow in the Flightwatch repo. Needs the GITHUB_TOKEN
+// Start a GitHub Actions workflow in the FareFall repo. Needs the GITHUB_TOKEN
 // secret (a fine-grained token limited to this repo with Actions: read and write).
 const REPO = "AidenHodgson/Flightwatch";
 
@@ -9,7 +9,7 @@ export async function dispatch(env, workflow, inputs = {}) {
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
-      "User-Agent": "flightwatch-worker",
+      "User-Agent": "farefall-worker",
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ ref: "main", inputs }),
@@ -22,7 +22,7 @@ export async function dispatch(env, workflow, inputs = {}) {
 export async function recentRuns(env, workflow, n = 5) {
   if (!env.GITHUB_TOKEN) return null;
   const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/runs?per_page=${n}`, {
-    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "flightwatch-worker" },
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "farefall-worker" },
   });
   if (!r.ok) return null;
   return (await r.json()).workflow_runs || [];
