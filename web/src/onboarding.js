@@ -47,10 +47,13 @@ export function startPage(url, signupsOpen) {
         </section>
         <section class="step" data-step="3">
           <p class="eyebrow">Step 3 of 5</p>
-          <h1>When can you travel?</h1>
-          <label>Your school <select name="school"><option value="">I'm not in school / anytime</option>${SCHOOL_KEYS.map((k) => `<option value="${k}">${esc(SCHOOLS[k].full)}</option>`).join("")}</select></label>
-          <label class="inline" style="margin-top:12px"><input type="checkbox" name="breaks_only" value="1"> <span>Only tell me about trips that fit my school breaks</span></label>
-          <p class="muted small">Picking a school also puts your breaks on the calendar and gets break dates checked on your routes.</p>
+          <h1>Are you in school?</h1>
+          <p class="muted">Optional. Skip this and Seatdip watches all dates, like it does for everyone.</p>
+          <label>School <select name="school" id="school"><option value="">Not in school, or skip</option>${SCHOOL_KEYS.map((k) => `<option value="${k}">${esc(SCHOOLS[k].full)}</option>`).join("")}</select></label>
+          <div id="breakopts">
+            <label class="inline" style="margin-top:12px"><input type="checkbox" name="breaks_only" value="1"> <span>Only tell me about trips that fit my school breaks</span></label>
+            <p class="muted small">Picking a school also puts your breaks on the calendar and gets break dates checked on your routes.</p>
+          </div>
         </section>
         <section class="step" data-step="4">
           <p class="eyebrow">Step 4 of 5</p>
@@ -82,6 +85,7 @@ export function startPage(url, signupsOpen) {
         back.style.visibility=i?"visible":"hidden";next.style.display=i===steps.length-1?"none":"inline-block";window.scrollTo(0,0)}
       function nl(){var l=near[document.getElementById("origin").value]||[];document.getElementById("nearbyList").textContent=l.length?"("+l.join(", ")+")":"(none close by)"}
       document.getElementById("origin").onchange=nl;nl();
+      var sc=document.getElementById("school"),bo=document.getElementById("breakopts");function sb(){bo.style.display=sc.value?"block":"none";if(!sc.value)bo.querySelector("input").checked=false}sc.onchange=sb;sb();
       next.onclick=function(){if(i<steps.length-1){i++;show()}};back.onclick=function(){if(i){i--;show()}};
       document.documentElement.classList.add("js");show()})();
     </script>`;
