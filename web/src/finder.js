@@ -15,13 +15,14 @@ import { SCHOOLS, SCHOOL_KEYS, addDays, breaksFor, isoToday } from "./schools.js
 import { esc, money, niceDate, page, redirect } from "./ui.js";
 
 export const VIBES = PLACES_DATA.vibes;
+export const FINDER_LENGTHS = { weekend: "A long weekend", short: "4 to 6 nights", week: "About a week", long: "10+ nights" };
 const PLACES = PLACES_DATA.places;
 const LENGTHS = { weekend: [2, 3, "A long weekend"], short: [4, 6, "4 to 6 nights"], week: [6, 9, "About a week"], long: [10, 16, "10+ nights"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // ---------- inputs ----------
 
-function readQuery(url, me) {
+export function readQuery(url, me) {
   const q = url.searchParams;
   const from = /^[A-Z]{3}$/.test((q.get("from") || "").toUpperCase()) ? q.get("from").toUpperCase() : DEFAULT_ORIGIN;
   const vibes = q.getAll("vibe").filter((v) => VIBES[v]);

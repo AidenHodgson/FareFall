@@ -42,6 +42,46 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const short = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const cityOf = (c) => esc(CITY[c] || c);
 
+// Everything the home screen shows, as data (used by the phone app)
+export async function homeData(env, user) {
+  const { watches, fares, checkedAt } = await loadUser(env, user);
+  const active = watches.filter((w) => w.active);
+  const homes = {};
+  for (const w of active) homes[w.origin] = (homes[w.origin] || 0) + 1;
+  const home = Object.entries(homes).sort((a, b) => b[1] - a[1])[0]?.[0] || DEFAULT_ORIGIN;
+  const today = isoToday();
+  const [{ results: weekends }, { results: rows }] = await Promise.all([
+    env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price, typical FROM weekend_prices
+      WHERE origin = ? AND checked_at >= datetime('now', '-3 days') AND depart_date >= ? GROUP BY destination, depart_date ORDER BY price LIMIT 5`).bind(home, today).all(),
+    env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
+      AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today).all(),
+  ]);
+  const mine = new Set(active.map((w) => w.destination));
+  const fromHome = fares.filter((f) => f.origin === home);
+  const pool = fromHome.length ? fromHome : fares;
+  const sales = sortFares(pool.filter((f) => f.sale), "deal");
+  const top = [...sales, ...sortFares(pool.filter((f) => !f.sale), "deal")].slice(0, 3);
+  const byDest = {};
+  for (const r of rows) if (mine.has(r.destination) && (!byDest[r.destination] || r.price < byDest[r.destination].price)) byDest[r.destination] = r;
+  const seenT = new Set();
+  const tips = pool.filter((f) => !seenT.has(f.destination) && seenT.add(f.destination)).map((f) => ({ f, low: byDest[f.destination] }))
+    .filter((x) => x.low && x.f.price - x.low.price >= 40 && x.low.depart_date.slice(0, 7) !== x.f.depart.slice(0, 7))
+    .sort((a, b) => (b.f.price - b.low.price) - (a.f.price - a.low.price)).slice(0, 3)
+    .map(({ f, low }) => ({ city: CITY[f.destination] || f.destination, price: low.price, depart: low.depart_date, instead: f.depart }));
+  const coming = [];
+  if (user.school && SCHOOLS[user.school]) for (const b of breaksFor(user.school).slice(0, 2)) coming.push({ date: b.start, end: b.end, name: b.name });
+  for (const [d, n] of Object.entries(HOLIDAYS)) if (d >= today && coming.length < 4) coming.push({ date: d, name: n });
+  coming.sort((a, b) => a.date.localeCompare(b.date));
+  const seen = new Set(), cheapDays = [];
+  for (const r of rows.filter((r) => mine.has(r.destination) && r.depart_date <= addDays(today, 120)).sort((a, b) => a.price - b.price)) {
+    if (seen.has(r.destination) || cheapDays.some((c) => c.depart_date === r.depart_date)) continue;
+    seen.add(r.destination); cheapDays.push(r); if (cheapDays.length === 3) break;
+  }
+  return { home, home_city: CITY[home] || home, checkedAt, routes: active.length, sales: sales.length, fares: fares.length, top,
+    weekends: weekends.map((w) => ({ city: CITY[w.destination] || w.destination, destination: w.destination, depart: w.depart_date, price: w.price, typical: w.typical })),
+    tips, coming: coming.slice(0, 4), cheapDays: cheapDays.map((r) => ({ depart: r.depart_date, city: CITY[r.destination] || r.destination, destination: r.destination, price: r.price })) };
+}
+
 export async function accountHome(env, user, base, msg) {
   const { watches, fares, checkedAt } = await loadUser(env, user);
   const active = watches.filter((w) => w.active);
@@ -173,13 +213,13 @@ export async function accountFares(env, user, base, url, msg) {
 }
 
 // Big airports that aren't Seatdip destinations, for the route map
-const MAP_EXTRA = { ATL: [33.64, -84.43], CLT: [35.21, -80.94], BNA: [36.12, -86.68], BHM: [33.56, -86.75], CHA: [35.04, -85.2], SAV: [32.13, -81.2],
+export const MAP_EXTRA = { ATL: [33.64, -84.43], CLT: [35.21, -80.94], BNA: [36.12, -86.68], BHM: [33.56, -86.75], CHA: [35.04, -85.2], SAV: [32.13, -81.2],
   JFK: [40.64, -73.78], LAX: [33.94, -118.41], ORD: [41.98, -87.9], DFW: [32.9, -97.04], DEN: [39.86, -104.67], SFO: [37.62, -122.38], SEA: [47.45, -122.31],
   MIA: [25.8, -80.29], BOS: [42.36, -71.0], LAS: [36.08, -115.15], IAH: [29.98, -95.34], MCO: [28.43, -81.31], DCA: [38.85, -77.04], MSP: [44.88, -93.22],
   FRA: [50.03, 8.57], PVG: [31.14, 121.81], DXB: [25.25, 55.36], DOH: [25.27, 51.61], MEX: [19.44, -99.07], GRU: [-23.43, -46.47], EZE: [-34.82, -58.54],
   BOG: [4.7, -74.15], LIM: [-12.02, -77.11], SCL: [-33.39, -70.79], JNB: [-26.14, 28.24], CPT: [-33.97, 18.6], CAI: [30.12, 31.41], NBO: [-1.32, 36.93],
   SYD: [-33.94, 151.18], MEL: [-37.67, 144.84], AKL: [-37.01, 174.79], BOM: [19.09, 72.87], PEK: [40.08, 116.58] };
-const EXTRA_NAMES = { DXB: "Dubai", DOH: "Doha", MEX: "Mexico City", GRU: "Sao Paulo", EZE: "Buenos Aires", BOG: "Bogota", LIM: "Lima", SCL: "Santiago",
+export const EXTRA_NAMES = { DXB: "Dubai", DOH: "Doha", MEX: "Mexico City", GRU: "Sao Paulo", EZE: "Buenos Aires", BOG: "Bogota", LIM: "Lima", SCL: "Santiago",
   JNB: "Johannesburg", CPT: "Cape Town", CAI: "Cairo", NBO: "Nairobi", SYD: "Sydney", MEL: "Melbourne", AKL: "Auckland", BOM: "Mumbai", PEK: "Beijing",
   FRA: "Frankfurt", PVG: "Shanghai", LAX: "Los Angeles", SFO: "San Francisco", SEA: "Seattle", LAS: "Las Vegas", IAH: "Houston", MCO: "Orlando", MSP: "Minneapolis" };
 

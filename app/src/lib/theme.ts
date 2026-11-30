@@ -1,9 +1,13 @@
-import { useColorScheme } from "react-native";
-
-const light = { bg: "#f6f6f4", card: "#ffffff", ink: "#1c1c1e", muted: "#6b6b70", line: "#e4e4e0", soft: "#efefec", sale: "#2e7d5b", saleSoft: "#e7f1ec", warn: "#9c6a12", warnSoft: "#f5eee0", danger: "#b4432f", dangerSoft: "#f7e8e4", btn: "#1c1c1e", btnInk: "#ffffff" };
-const dark = { bg: "#121213", card: "#1c1c1e", ink: "#f0f0ee", muted: "#a0a0a6", line: "#2e2e31", soft: "#262628", sale: "#6cc398", saleSoft: "#1d2e26", warn: "#dcb260", warnSoft: "#2e2718", danger: "#f08a74", dangerSoft: "#33201b", btn: "#f0f0ee", btnInk: "#121213" };
-export type Colors = typeof light;
-
-export function useColors(): Colors {
-  return useColorScheme() === "dark" ? dark : light;
-}
+// Seatdip is dark glass only: blurred airport photo behind frosted cards.
+export const c = {
+  bg: "#0b1218", ink: "#eef3f5", muted: "#a6b6bf", soft: "#c7d3d9", line: "rgba(255,255,255,0.10)", edge: "rgba(255,255,255,0.13)",
+  glass: "rgba(18,26,34,0.45)", fill: "rgba(255,255,255,0.07)", sale: "#9fe3c4", saleSoft: "rgba(159,227,196,0.16)", home: "#f6a46b",
+  btn: "#eef3f5", btnInk: "#0f171d", danger: "#f29b9b",
+};
+export const font = {
+  regular: "Inter_400Regular", medium: "Inter_500Medium", semi: "Inter_600SemiBold", bold: "Inter_700Bold", heavy: "Inter_800ExtraBold",
+  display: "SpaceGrotesk_600SemiBold",
+};
+// Kept for older imports
+export type Colors = typeof c;
+export const useColors = () => c;

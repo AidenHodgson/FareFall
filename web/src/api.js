@@ -7,11 +7,18 @@
 //   GET  /api/v1/me                              your routes, fares, trips and settings
 //   POST /api/v1/devices      {token, platform}  register an Expo push token for alerts
 //   POST /api/v1/devices/remove {token}
+//   GET  /api/v1/home | settings | map         (signed in) home screen, settings and route map data
+//   GET  /api/v1/weekends?from=ATL  /calendar/day?from=ATL&day=2027-03-04  /finder?vibe=beach&when=m:2027-03
+//   POST /api/v1/action/<name>  {...}           (signed in) the website's form actions, as JSON
 import { bestPerRoute, latestRows, sortFares } from "./board.js";
 import { CITY, airlineName } from "./data.js";
 import { bookOrWait, trueCost } from "./cost.js";
 import { checkCode, sendCode } from "./auth.js";
-import { loadUser } from "./account.js";
+import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
+import { AIRLINES, NEARBY, NEARBY_SAVINGS, PACKS, SIGNUP_ORIGINS } from "./data.js";
+import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
+import { COORDS } from "./places.js";
+import { SCHOOLS, SCHOOL_KEYS, addDays, breaksFor, isoToday } from "./schools.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), {
   status, headers: { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" } });
@@ -63,6 +70,41 @@ export async function api(request, env, ctx, parts) {
        AND substr(depart_date, 1, 7) = ? GROUP BY depart_date ORDER BY depart_date`).bind(from, m).all();
     return json({ from, month: m, days: results });
   }
+  if (p === "weekends" && method === "GET") {
+    const from = (url.searchParams.get("from") || "ATL").toUpperCase();
+    const { results } = await env.DB.prepare(
+      `SELECT w.destination, w.depart_date, w.return_date, w.price, w.typical, w.airline, w.stops FROM weekend_prices w
+       JOIN (SELECT destination, depart_date, MAX(checked_at) AS m FROM weekend_prices WHERE origin = ? AND checked_at >= datetime('now', '-7 days')
+             AND depart_date >= date('now') GROUP BY destination, depart_date) x
+       ON x.destination = w.destination AND x.depart_date = w.depart_date AND x.m = w.checked_at
+       WHERE w.origin = ? ORDER BY w.depart_date, w.price`).bind(from, from).all();
+    return json({ from, trips: results.map((r) => ({ ...r, city: CITY[r.destination] || r.destination,
+      airline: r.airline ? r.airline.split(",").slice(0, 2).map(airlineName).join(" + ") : null })) });
+  }
+  if (p === "calendar/day" && method === "GET") {
+    const from = (url.searchParams.get("from") || "ATL").toUpperCase(), day = url.searchParams.get("day") || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "day must be YYYY-MM-DD" }, 400);
+    const { results } = await env.DB.prepare(
+      `SELECT destination, return_date, MIN(price) AS price, typical, airline FROM prices WHERE origin = ? AND cabin = 'ECONOMY'
+       AND checked_at >= datetime('now', '-3 days') AND depart_date = ? GROUP BY destination ORDER BY price LIMIT 20`).bind(from, day).all();
+    return json({ from, day, places: results.map((r) => ({ ...r, city: CITY[r.destination] || r.destination,
+      airline: r.airline ? r.airline.split(",").slice(0, 2).map(airlineName).join(" + ") : null })) });
+  }
+  if (p === "finder/options" && method === "GET") {
+    const today = isoToday();
+    const months = Array.from({ length: 11 }, (_, i) => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() + i); return d.toISOString().slice(0, 7); });
+    return json({ vibes: VIBES, lengths: FINDER_LENGTHS, months, origins: SIGNUP_ORIGINS.map((c) => ({ code: c, city: CITY[c] || c })),
+      breaks: SCHOOL_KEYS.flatMap((k) => breaksFor(k, today).map((b) => ({ value: `b:${k}:${b.key}`, school: SCHOOLS[k].name, name: b.name, start: b.start, end: b.end }))) });
+  }
+  if (p === "finder" && method === "GET") {
+    const q = readQuery(url, null);
+    if (!q.start) return json({ error: "pick when you want to go" }, 400);
+    const list = await findTrips(env, q);
+    return json({ label: q.label, from: q.from, budget: q.budget, results: list.map((x) => ({ code: x.code, city: CITY[x.code] || x.code, vibes: x.match,
+      weather: x.weather.note ? x.weather.note.replace("&deg;", "\u00b0") : "", status: x.status,
+      price: x.real ? x.real.price : null, depart: x.real?.depart_date || null, return: x.real?.return_date || null,
+      rough: x.status === "rough" ? Math.round((x.rough * 1.4) / 10) * 10 : null })) });
+  }
   if (p === "auth/code" && method === "POST") {
     if (String(body.email || "").includes("@")) await sendCode(env, ctx, body.email);
     return json({ ok: true, note: "If that email has an account, a code is on its way." });
@@ -77,9 +119,47 @@ export async function api(request, env, ctx, parts) {
   if (p === "me" && method === "GET") {
     const { watches, fares } = await loadUser(env, user);
     const { results: trips } = await env.DB.prepare("SELECT * FROM bookings WHERE user_id = ? ORDER BY depart_date").bind(user.id).all();
+    const { results: budgets } = await env.DB.prepare("SELECT id, origin, max_price, region, months_ahead FROM budget_watches WHERE user_id = ? ORDER BY id").bind(user.id).all();
     return json({ name: user.name, email: user.email, school: user.school, airlines: user.airlines, alerts_on: !!user.active,
       routes: watches.map((w) => ({ id: w.id, origin: w.origin, destination: w.destination, nights: [w.min_nights, w.max_nights], active: !!w.active })),
-      fares: sortFares(fares, "deal").map(fareOut), trips });
+      fares: sortFares(fares, "deal").map(fareOut), trips, budgets });
+  }
+  if (p === "home" && method === "GET") {
+    const h = await homeData(env, user);
+    return json({ ...h, name: user.name, alerts_on: !!user.active, top: h.top.map(fareOut) });
+  }
+  if (p === "settings" && method === "GET") {
+    const home = await env.DB.prepare("SELECT origin, COUNT(*) AS n FROM watches WHERE user_id = ? GROUP BY origin ORDER BY n DESC LIMIT 1").bind(user.id).first();
+    const origin = home?.origin || "ATL";
+    return json({ name: user.name, email: user.email, created_at: user.created_at, alerts_on: !!user.active, digest: !!user.digest,
+      home: origin, home_routes: home?.n || 0, origins: [...new Set([...SIGNUP_ORIGINS, origin])].map((c) => ({ code: c, city: CITY[c] || c })),
+      nearby: (user.nearby || "").split(",").filter(Boolean), nearby_options: (NEARBY[origin] || []).map(([c, h]) => ({ code: c, city: CITY[c] || c, hours: h })),
+      nearby_savings: user.nearby_savings || 150, savings_options: NEARBY_SAVINGS,
+      airlines: (user.airlines || "").split(",").filter(Boolean), airline_mode: user.airline_mode || "prefer", airline_options: AIRLINES.map(([code, name]) => ({ code, name })),
+      school: user.school, breaks_only: !!user.breaks_only, schools: SCHOOL_KEYS.map((k) => ({ key: k, name: SCHOOLS[k].name })),
+      packs: Object.entries(PACKS).map(([key, pk]) => ({ key, name: pk.name, blurb: pk.blurb, count: pk.dests.length })) });
+  }
+  if (p === "map" && method === "GET") {
+    const { watches, fares } = await loadUser(env, user);
+    const homes = {};
+    for (const w of watches) homes[w.origin] = (homes[w.origin] || 0) + 1;
+    const home = Object.entries(homes).sort((a, b) => b[1] - a[1])[0]?.[0] || "ATL";
+    const coords = { ...COORDS, ...MAP_EXTRA };
+    const low = Object.fromEntries(fares.filter((f) => f.origin === home).map((f) => [f.destination, f]));
+    const byDest = Object.fromEntries(watches.filter((w) => w.origin === home).map((w) => [w.destination, w]));
+    return json({ home: { code: home, lat: (coords[home] || MAP_EXTRA.ATL)[0], lon: (coords[home] || MAP_EXTRA.ATL)[1] },
+      airports: Object.entries(coords).filter(([c]) => c !== home).map(([c, [lat, lon]]) => ({ code: c, city: CITY[c] || EXTRA_NAMES[c] || c, lat, lon,
+        watch_id: byDest[c]?.id || null, active: !!byDest[c]?.active, nights: byDest[c] ? [byDest[c].min_nights, byDest[c].max_nights] : null,
+        price: low[c]?.price ?? null, sale: !!low[c]?.sale })) });
+  }
+  // Same actions as the website's forms: add, pack/KEY, watch/ID, watch/ID/delete, watch/ID/toggle, alerts, digest,
+  // airlines, nearby, school, home, booking-add, booking/ID/delete, budget-add, budget/ID/delete
+  const act = p.match(/^action\/([a-z0-9/-]+)$/);
+  if (act && method === "POST") {
+    const form = new URLSearchParams();
+    for (const [k, v] of Object.entries(body || {})) for (const x of Array.isArray(v) ? v : [v]) if (x != null && x !== false) form.append(k, String(x));
+    const message = await userAction(env, user, act[1], form);
+    return json({ ok: true, message });
   }
   if (p === "devices" && method === "POST") {
     const t = String(body.token || "");

@@ -18,8 +18,28 @@ export type Me = {
   name: string; email: string; school: string | null; airlines: string | null; alerts_on: boolean;
   routes: { id: number; origin: string; destination: string; nights: [number, number]; active: boolean }[];
   fares: Fare[];
-  trips: { id: number; origin: string; destination: string; depart_date: string; return_date: string; price_paid: number; last_price: number | null }[];
+  trips: { id: number; origin: string; destination: string; depart_date: string; return_date: string; price_paid: number; last_price: number | null; airline: string | null }[];
+  budgets: { id: number; origin: string; max_price: number; region: string; months_ahead: number }[];
 };
+export type Home = {
+  name: string; alerts_on: boolean; home: string; home_city: string; checkedAt: string | null; routes: number; sales: number; fares: number; top: Fare[];
+  weekends: { city: string; destination: string; depart: string; price: number; typical: number | null }[];
+  tips: { city: string; price: number; depart: string; instead: string }[];
+  coming: { date: string; end?: string; name: string }[];
+  cheapDays: { depart: string; city: string; destination: string; price: number }[];
+};
+export type Settings = {
+  name: string; email: string; created_at: string; alerts_on: boolean; digest: boolean; home: string; home_routes: number;
+  origins: { code: string; city: string }[]; nearby: string[]; nearby_options: { code: string; city: string; hours: number }[];
+  nearby_savings: number; savings_options: number[]; airlines: string[]; airline_mode: "prefer" | "only"; airline_options: { code: string; name: string }[];
+  school: string | null; breaks_only: boolean; schools: { key: string; name: string }[]; packs: { key: string; name: string; blurb: string; count: number }[];
+};
+export type MapData = { home: { code: string; lat: number; lon: number };
+  airports: { code: string; city: string; lat: number; lon: number; watch_id: number | null; active: boolean; nights: [number, number] | null; price: number | null; sale: boolean }[] };
+export type Weekend = { destination: string; city: string; depart_date: string; return_date: string; price: number; typical: number | null; airline: string | null; stops: number | null };
+export type FinderOptions = { vibes: Record<string, string>; lengths: Record<string, string>; months: string[]; origins: { code: string; city: string }[];
+  breaks: { value: string; school: string; name: string; start: string; end: string }[] };
+export type FinderResult = { code: string; city: string; vibes: string[]; weather: string; status: "real" | "rough" | "none"; price: number | null; depart: string | null; return: string | null; rough: number | null };
 
 export const getToken = () => SecureStore.getItemAsync(KEY);
 export const setToken = (t: string) => SecureStore.setItemAsync(KEY, t);
@@ -35,20 +55,47 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
   return j as T;
 }
+const post = <T,>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
   deals: (from?: string) => call<{ checked_at: string; fares: Fare[] }>(`deals${from ? `?from=${from}` : ""}`),
   route: (pair: string) => call<RouteDetail>(`route/${pair}`),
   calendar: (from: string, m: string) => call<{ days: { depart_date: string; price: number }[] }>(`calendar?from=${from}&m=${m}`),
+  day: (from: string, day: string) => call<{ places: { destination: string; city: string; return_date: string; price: number; typical: number | null; airline: string | null }[] }>(`calendar/day?from=${from}&day=${day}`),
+  weekends: (from: string) => call<{ trips: Weekend[] }>(`weekends?from=${from}`),
+  finderOptions: () => call<FinderOptions>("finder/options"),
+  finder: (q: string) => call<{ label: string; results: FinderResult[] }>(`finder?${q}`),
   me: () => call<Me>("me"),
-  sendCode: (email: string) => call<{ ok: boolean }>("auth/code", { method: "POST", body: JSON.stringify({ email }) }),
-  verify: (email: string, code: string) => call<{ token: string; name: string }>("auth/verify", { method: "POST", body: JSON.stringify({ email, code }) }),
-  addDevice: (token: string, platform: string) => call("devices", { method: "POST", body: JSON.stringify({ token, platform }) }),
-  removeDevice: (token: string) => call("devices/remove", { method: "POST", body: JSON.stringify({ token }) }),
+  home: () => call<Home>("home"),
+  settings: () => call<Settings>("settings"),
+  map: () => call<MapData>("map"),
+  act: (action: string, body: object = {}) => post<{ ok: boolean; message: string }>(`action/${action}`, body),
+  sendCode: (email: string) => post<{ ok: boolean }>("auth/code", { email }),
+  verify: (email: string, code: string) => post<{ token: string; name: string }>("auth/verify", { email, code }),
+  addDevice: (token: string, platform: string) => post("devices", { token, platform }),
+  removeDevice: (token: string) => post("devices/remove", { token }),
 };
 
-export const money = (n: number) => `$${n.toLocaleString("en-US")}`;
-export function niceDate(iso: string) {
-  const d = new Date(iso + "T12:00:00Z");
-  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+// Sign up uses the website's form, then the person signs in with an email code
+export async function signUp(fields: Record<string, string | string[]>) {
+  const body = new URLSearchParams();
+  for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) body.append(k, x);
+  const r = await fetch(`${BASE}/signup`, { method: "POST", body: body.toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
+  const m = new URL(r.url).searchParams.get("m");
+  return { ok: r.url.includes("/welcome"), message: m || "Done" };
+}
+
+export const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const d = (iso: string) => new Date(iso + "T12:00:00Z");
+export const niceDate = (iso: string) => d(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+export const shortDate = (iso: string) => d(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export const weekday = (iso: string) => d(iso).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+export const daysUntil = (iso: string) => Math.round((d(iso).getTime() - d(new Date().toISOString().slice(0, 10)).getTime()) / 86400000);
+export const nights = (a: string, b: string) => Math.round((d(b).getTime() - d(a).getTime()) / 86400000);
+export function ago(utc: string | null) {
+  if (!utc) return "not yet";
+  const mins = Math.round((Date.now() - new Date(utc.replace(" ", "T") + "Z").getTime()) / 60000);
+  if (mins < 60) return `${Math.max(1, mins)} min ago`;
+  const h = Math.round(mins / 60);
+  return h < 36 ? `${h} hour${h === 1 ? "" : "s"} ago` : `${Math.round(h / 24)} days ago`;
 }

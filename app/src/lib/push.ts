@@ -10,9 +10,14 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
+export async function pushIsOn(): Promise<boolean> {
+  try { return (await Notifications.getPermissionsAsync()).status === "granted"; } catch { return false; }
+}
+
 export async function turnOnPush(): Promise<string> {
   if (!Device.isDevice) return "Push only works on a real phone.";
   if (Platform.OS === "android") {
+    // eslint-disable-next-line import/namespace
     await Notifications.setNotificationChannelAsync("default", { name: "Deals", importance: Notifications.AndroidImportance.HIGH });
   }
   const current = await Notifications.getPermissionsAsync();
@@ -24,7 +29,7 @@ export async function turnOnPush(): Promise<string> {
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     await api.addDevice(data, Platform.OS);
-    return "Push is on. Sales show up here as soon as they're found.";
+    return "Phone notifications are on.";
   } catch (e) {
     return `Couldn't turn on push: ${(e as Error).message}`;
   }

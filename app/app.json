@@ -5,12 +5,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.aidenhodgson.seatdip",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIUserInterfaceStyle": "Dark"
       }
     },
     "android": {
@@ -35,7 +36,8 @@
         {
           "color": "#1c1c1e"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "seatdip",
     "experiments": {
@@ -43,6 +45,7 @@
     },
     "extra": {
       "apiBase": "https://seatdip.aidentjhodgson.workers.dev"
-    }
+    },
+    "backgroundColor": "#0b1218"
   }
 }

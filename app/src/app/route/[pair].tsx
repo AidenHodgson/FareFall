@@ -1,47 +1,47 @@
-import { useEffect, useState } from "react";
-import { ScrollView, Share, Text, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Share, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { BASE, api, money, niceDate, type RouteDetail } from "@/lib/api";
-import { Button, Card, s } from "@/lib/ui";
-import { useColors } from "@/lib/theme";
+import { BASE, api, money, shortDate, nights } from "@/lib/api";
+import { B, Btn, Empty, Glass, H2, Muted, Row, Screen, T, Title, useLoad } from "@/lib/glass";
+import { c, font } from "@/lib/theme";
 
-const gf = (o: string, d: string, dep: string, ret: string) =>
-  `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${dep} through ${ret}`)}`;
+const gf = (o: string, d: string, a: string, b: string) => `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${a} through ${b}`)}`;
 
 export default function Route() {
-  const c = useColors();
   const { pair } = useLocalSearchParams<{ pair: string }>();
-  const [r, setR] = useState<RouteDetail | null>(null);
-  const [err, setErr] = useState("");
-  useEffect(() => { api.route(String(pair)).then(setR).catch((e) => setErr(e.message)); }, [pair]);
-  if (!r) return <Text style={{ color: err ? c.danger : c.muted, padding: 16 }}>{err || "Loading..."}</Text>;
-  const b = r.best;
-  const tone = r.advice.tone === "good" ? [c.saleSoft, c.sale] : r.advice.tone === "rising" ? [c.dangerSoft, c.danger] : r.advice.tone === "wait" ? [c.warnSoft, c.warn] : [c.soft, c.ink];
+  const [o, dst] = String(pair).split("-");
+  const { data, error, load } = useLoad(() => api.route(String(pair)), [pair]);
+  const f = data?.best;
+  const low = data ? Math.min(...data.dates.map((x) => x.price)) : 0;
+  const tone = data?.advice.tone === "good" ? c.sale : data?.advice.tone === "rising" ? c.danger : "#f6c26b";
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Stack.Screen options={{ title: `${b.from_city} to ${b.city}` }} />
-      <Card style={b.sale ? { borderColor: c.sale } : undefined}>
-        <Text style={{ color: c.muted }}>Best deal right now</Text>
-        <Text style={{ fontSize: 40, fontWeight: "800", color: b.sale ? c.sale : c.ink }}>{money(b.price)}</Text>
-        {b.typical ? <Text style={{ color: c.muted }}>Typical {money(b.typical)}{b.range ? `, usually ${money(b.range[0])} to ${money(b.range[1])}` : ""}</Text> : null}
-        <Text style={{ color: c.ink, marginTop: 8 }}>{niceDate(b.depart)} to {niceDate(b.return)}{b.airlines.length ? ` · ${b.airlines.slice(0, 2).join(" + ")}` : ""}</Text>
-        {b.with_bag ? <Text style={{ color: c.muted, marginTop: 4 }}>With a checked bag: about {money(b.with_bag)}</Text> : null}
-        <Button title="Open on Google Flights" onPress={() => WebBrowser.openBrowserAsync(gf(b.origin, b.destination, b.depart, b.return))} />
-        <Button ghost title="Share" onPress={() => Share.share({ message: `${b.from_city} to ${b.city} for ${money(b.price)}${b.typical ? ` (usually ${money(b.typical)})` : ""} ${BASE}/r/${b.origin}-${b.destination}` })} />
-      </Card>
-      <View style={{ backgroundColor: tone[0], borderRadius: 14, padding: 12, marginTop: 4 }}>
-        <Text style={{ color: c.ink }}><Text style={{ color: tone[1], fontWeight: "700" }}>{r.advice.call}. </Text>{r.advice.why}</Text>
-      </View>
-      <Text style={[s.h2, { color: c.ink }]}>Every date checked</Text>
-      {r.dates.map((d) => (
-        <Card key={d.depart}>
-          <View style={[s.row, { justifyContent: "space-between" }]}>
-            <Text style={{ color: c.ink }}>{niceDate(d.depart)} to {niceDate(d.return)}</Text>
-            <Text style={{ color: c.ink, fontWeight: "700" }} onPress={() => WebBrowser.openBrowserAsync(gf(b.origin, b.destination, d.depart, d.return))}>{money(d.price)} ›</Text>
+    <Screen load={load} back="Back" tabs={false}>
+      {error ? <Empty>{error === "not checked yet" ? "Seatdip hasn't checked this route yet. Prices show up after the next hourly check." : error}</Empty> : null}
+      {f ? <>
+        <View><Muted>{f.from_city} to {f.city}</Muted><Title>{f.sale ? `${f.city} is on sale` : f.city}</Title></View>
+        <Glass style={{ padding: 18 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <T style={{ fontFamily: font.heavy, fontSize: 40, color: f.sale ? c.sale : c.ink }}>{money(f.price)}</T>
+            {f.pct_off != null && f.pct_off > 0 ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: f.sale ? c.saleSoft : "rgba(255,255,255,0.08)" }}>
+              <B style={{ fontSize: 13, color: f.sale ? c.sale : c.soft }}>{f.pct_off}% under</B></View> : null}
           </View>
-        </Card>
-      ))}
-    </ScrollView>
+          <T style={{ color: c.soft, fontSize: 14 }}>{shortDate(f.depart)} to {shortDate(f.return)}, {nights(f.depart, f.return)} nights{f.airlines.length ? ` · ${f.airlines.slice(0, 2).join(" + ")}` : ""}{f.stops === 0 ? ", nonstop" : f.stops ? `, ${f.stops} stop` : ""}</T>
+          {f.typical ? <Muted>Typical {money(f.typical)}{f.range ? ` · usually ${money(f.range[0])} to ${money(f.range[1])}` : ""}</Muted> : null}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+            <Btn title="Book on Google Flights" style={{ flex: 1 }} onPress={() => WebBrowser.openBrowserAsync(gf(o, dst, f.depart, f.return))} />
+            <Btn ghost title="Share" onPress={() => Share.share({ message: `${f.from_city} to ${f.city} for ${money(f.price)} on Seatdip: ${BASE}/r/${o}-${dst}` })} />
+          </View>
+        </Glass>
+        <Glass style={{ borderColor: tone }}><T><B style={{ color: tone }}>{data.advice.call}.</B> <T style={{ color: c.soft, fontSize: 14 }}>{data.advice.why}</T></T></Glass>
+        <Glass>
+          <H2 right={<Muted>{data.dates.length} checked</Muted>}>Every leave date</H2>
+          {data.dates.map((x, i) => <Row key={i} first={i === 0} onPress={() => WebBrowser.openBrowserAsync(gf(o, dst, x.depart, x.return))}
+            left={<T><B>{shortDate(x.depart)}</B> <Muted>{nights(x.depart, x.return)} nights{x.price === low ? " · lowest" : ""}</Muted></T>}
+            right={<B style={{ color: x.price === low ? c.sale : c.ink }}>{money(x.price)}</B>} />)}
+        </Glass>
+        <Glass><H2>True cost</H2><Muted style={{ fontSize: 14, lineHeight: 20 }}>{f.with_bag ? `About ${money(f.with_bag)} with a checked bag each way. Bag fees vary, so check the airline before you pay.`
+          : "Standard economy on most full-service airlines includes a checked bag on trips like this. Basic economy often doesn't, and can add $60 to $150 each way."}</Muted></Glass>
+      </> : !error ? <Empty>Loading...</Empty> : null}
+    </Screen>
   );
 }
