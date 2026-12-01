@@ -28,6 +28,7 @@ async function findStation(query) {
 export function solutionToOffer(entry, checkedAt) {
 	const s = entry?.solution ?? entry ?? {};
 	const trains = (s.trains ?? [])
+		.filter((t) => !t.urban && t.acronym !== 'UB')
 		.map((t) => [t.acronym ?? t.description ?? t.denomination, t.name].filter(Boolean).join(' '))
 		.filter(Boolean);
 	return makeOffer({
@@ -39,6 +40,9 @@ export function solutionToOffer(entry, checkedAt) {
 		durationMin: parseDuration(s.duration) ?? undefined,
 		changes: trains.length ? trains.length - 1 : null,
 		trains,
+		// Only SALEABLE solutions can actually be bought. Others (INHIBITED)
+		// usually price just one of the trains, so they never count as cheapest.
+		partialFare: s.status != null && s.status !== 'SALEABLE',
 		bookUrl: BOOK_URL,
 		checkedAt,
 	});

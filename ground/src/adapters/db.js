@@ -67,11 +67,18 @@ export function journeyToOffer(j, checkedAt) {
 	});
 }
 
+// Once DB blocks us, we send it nothing else for the rest of the run.
+let blockedThisRun = false;
+
 export async function priceLeg(leg, {date}) {
+	if (blockedThisRun) return {status: 'blocked', note: 'skipped, DB already refused us this run'};
 	try {
 		return await priceLegUnsafe(leg, {date});
 	} catch (e) {
-		if (isBlocked(e)) return {status: 'blocked', note: 'DB refused the request (HTTP 452 OPS_BLOCKED)'};
+		if (isBlocked(e)) {
+			blockedThisRun = true;
+			return {status: 'blocked', note: 'DB refused the request (HTTP 452 OPS_BLOCKED)'};
+		}
 		throw e;
 	}
 }

@@ -65,7 +65,7 @@ export function buildMarkdown(run) {
 		lines.push(`| ${legName(p.leg)} | ${shortDate(p.date)} | ${cells.join(' | ')} | ${best} |`);
 	}
 	lines.push('');
-	lines.push('Numbers in brackets are how many priced trains came back. * means the operator only priced part of the trip.');
+	lines.push('Numbers in brackets are how many priced trains came back. * means that price only covers part of the trip or can't be bought as one ticket, so it never counts as cheapest.');
 	lines.push('');
 
 	const okCount = ops.map((o) => ({
@@ -91,7 +91,7 @@ export function buildMarkdown(run) {
 			for (const o of priced) {
 				const trains = o.trains.length ? ` ${o.trains.join(' + ')}` : '';
 				const changes = o.changes == null ? '' : `, ${o.changes} change${o.changes === 1 ? '' : 's'}`;
-				lines.push(`  - ${money(o.price, o.currency)}${o.partialFare ? ' (partial)' : ''}: ${hhmm(o.depart)} to ${hhmm(o.arrive)}, ${hours(o.durationMin)}${changes}${trains}`);
+				lines.push(`  - ${money(o.price, o.currency)}${o.partialFare ? ' (partial or not buyable)' : ''}: ${hhmm(o.depart)} to ${hhmm(o.arrive)}, ${hours(o.durationMin)}${changes}${trains}`);
 			}
 		}
 	}

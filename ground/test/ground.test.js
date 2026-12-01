@@ -69,6 +69,15 @@ test('Trenitalia solution becomes an offer', () => {
 	assert.equal(o.changes, 0);
 	assert.deepEqual(o.trains, ['FR 9515']);
 	assert.equal(solutionsBody(1, 2, '2027-01-12').departureTime, '2027-01-12T06:00:00.000');
+	assert.equal(o.partialFare, false);
+});
+
+test('Trenitalia options that cannot be bought never win', () => {
+	const sold = solutionToOffer({solution: {status: 'SALEABLE', price: {currency: '€', amount: 34.9}, trains: [{acronym: 'UB', urban: true}, {acronym: 'FR', name: '9611'}]}}, 'now');
+	const blocked = solutionToOffer({solution: {status: 'INHIBITED', price: {currency: '€', amount: 5.4}}}, 'now');
+	assert.deepEqual(sold.trains, ['FR 9611']);
+	assert.equal(blocked.partialFare, true);
+	assert.equal(bestOffer([blocked, sold]).price, 34.9);
 });
 
 test('SBB XML helpers', () => {
