@@ -65,7 +65,7 @@ export function buildMarkdown(run) {
 		lines.push(`| ${legName(p.leg)} | ${shortDate(p.date)} | ${cells.join(' | ')} | ${best} |`);
 	}
 	lines.push('');
-	lines.push('Numbers in brackets are how many priced trains came back. * means that price only covers part of the trip or can't be bought as one ticket, so it never counts as cheapest.');
+	lines.push('Numbers in brackets are how many priced trains came back. * means that price only covers part of the trip or cannot be bought as one ticket, so it never counts as cheapest.');
 	lines.push('');
 
 	const okCount = ops.map((o) => ({
