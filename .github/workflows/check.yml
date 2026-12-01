@@ -41,7 +41,7 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
           SMTP_USER: ${{ secrets.SMTP_USER || 'flightwatchalerts@gmail.com' }}
           FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'Seatdip <flightwatchalerts@gmail.com>' }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://seatdip.aidentjhodgson.workers.dev' }}
+          SITE_URL: https://seatdip.com
           BASECAMP_URL: ${{ secrets.BASECAMP_URL || 'https://basecamp.aidentjhodgson.workers.dev' }}
           SAMPLE_EVERY_DAYS: ${{ vars.SAMPLE_EVERY_DAYS }}  # empty = automatic (10, or 14 with many routes)
           GITHUB_TOKEN: ${{ github.token }}

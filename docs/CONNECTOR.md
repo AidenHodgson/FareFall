@@ -4,7 +4,7 @@ Seatdip has a remote MCP server, so Claude can look up fares and change your Sea
 MCP (Model Context Protocol) is the standard way Claude talks to outside apps. A "connector" is Claude's
 name for one of those apps once you add it.
 
-Address: `https://seatdip.aidentjhodgson.workers.dev/mcp`
+Address: `https://seatdip.com/mcp`
 
 ## Add it to Claude
 

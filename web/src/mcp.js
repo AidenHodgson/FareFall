@@ -17,7 +17,7 @@ const MODERN_VERSIONS = ["2026-07-28"];
 const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const SUPPORTED = [...MODERN_VERSIONS, ...LEGACY_VERSIONS];
 const META_VERSION = "io.modelcontextprotocol/protocolVersion";
-const SITE = "https://seatdip.aidentjhodgson.workers.dev";
+const SITE = "https://seatdip.com";
 const SERVER_INFO = {
   name: "seatdip", title: "Seatdip", version: "1.1.0", websiteUrl: `${SITE}/claude`,
   icons: [

@@ -28,6 +28,11 @@ def send(to, subject, html, text):
     print(f"--- email to {to}: {subject}\n{text}\n")
 
 
+# Replies land at the seatdip.com address (Cloudflare Email Routing forwards it to Aiden's
+# Gmail), while the mail itself still goes out through the Gmail account.
+REPLY_TO = "Seatdip <alerts@seatdip.com>"
+
+
 def _sender():
     """From header. Gmail only lets you send as the account you log in with, so
     keep FROM_EMAIL's display name but use the SMTP_USER address when they differ."""
@@ -45,6 +50,7 @@ class EmailLoginError(Exception):
 def _smtp(to, subject, html, text):
     msg = MIMEMultipart("alternative")
     msg["Subject"], msg["From"], msg["To"] = subject, _sender(), to
+    msg["Reply-To"] = _env("REPLY_TO", REPLY_TO)
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
     host, user, pw = _env("SMTP_HOST"), _env("SMTP_USER"), _env("SMTP_PASSWORD")
@@ -92,7 +98,7 @@ def _resend(to, subject, html, text):
     r = httpx.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {_env('RESEND_API_KEY')}"},
-        json={"from": _sender(), "to": [to], "subject": subject, "html": html, "text": text},
+        json={"from": _sender(), "to": [to], "reply_to": _env("REPLY_TO", REPLY_TO), "subject": subject, "html": html, "text": text},
         timeout=30,
     )
     r.raise_for_status()

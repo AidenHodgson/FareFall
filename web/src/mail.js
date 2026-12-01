@@ -51,6 +51,8 @@ export async function sendMail(env, to, subject, html, text) {
     const boundary = "sd" + crypto.randomUUID().replace(/-/g, "");
     const msg = [
       `From: Seatdip <${user}>`,
+      // Replies go to the seatdip.com address, which Cloudflare Email Routing forwards to Aiden
+      "Reply-To: Seatdip <alerts@seatdip.com>",
       `To: <${to}>`,
       `Subject: =?UTF-8?B?${b64(subject)}?=`,
       `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,

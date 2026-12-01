@@ -44,7 +44,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiBase": "https://seatdip.aidentjhodgson.workers.dev"
+      "apiBase": "https://seatdip.com"
     },
     "backgroundColor": "#0b1218"
   }

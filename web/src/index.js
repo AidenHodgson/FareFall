@@ -57,7 +57,16 @@ export default {
   async fetch(request, env, ctx) {
     const u = new URL(request.url);
     if (u.hostname === "www.seatdip.com") { u.hostname = "seatdip.com"; return Response.redirect(u.toString(), 301); }
-    return providerFor(new URL(request.url).origin, site).fetch(request, env, ctx);
+    // Pages on the old workers.dev address move to seatdip.com. The API, the Claude connector and
+    // its sign-in stay put, so older app builds and anyone already connected keep working.
+    if (u.hostname.endsWith(".workers.dev") && (request.method === "GET" || request.method === "HEAD") &&
+        !/^\/(api|mcp|oauth|authorize|\.well-known)(\/|$)/.test(u.pathname)) {
+      u.hostname = "seatdip.com"; u.port = "";
+      return Response.redirect(u.toString(), 301);
+    }
+    // wrangler dev serves as http://seatdip.com; the OAuth library only accepts https off localhost
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
+    return providerFor(u.protocol === "http:" && !local ? `https://${u.host}` : u.origin, site).fetch(request, env, ctx);
   },
 };
 
@@ -359,7 +368,7 @@ async function lostLink(request, env, ctx) {
 async function queueEmail(env, ctx, kind, userId) {
   if (kind === "link") {  // sign-in links go straight to Gmail; the outbox is the backup
     const u = await env.DB.prepare("SELECT name, email, token FROM users WHERE id = ?").bind(userId).first();
-    const site = new URL(env.SITE_URL || "https://seatdip.aidentjhodgson.workers.dev").origin;
+    const site = new URL(env.SITE_URL || "https://seatdip.com").origin;
     const m = linkEmail(u.name, `${site}/u/${u.token}`);
     if (u && await sendMail(env, u.email, m.subject, m.html, m.text)) return;
   }

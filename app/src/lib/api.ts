@@ -2,7 +2,7 @@
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
-export const BASE: string = (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase ?? "https://seatdip.aidentjhodgson.workers.dev";
+export const BASE: string = (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase ?? "https://seatdip.com";
 const KEY = "seatdip.token";
 
 export type Fare = {
