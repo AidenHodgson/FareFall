@@ -173,7 +173,8 @@ def budget_matches(db, checker, region_of, today=None):
     marks = ",".join("?" * len(origins))
     real = db.query(
         f"""SELECT origin, destination, depart_date, return_date, MIN(price) AS price, typical
-            FROM prices WHERE origin IN ({marks}) AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-12 hours')
+            FROM prices INDEXED BY idx_prices_origin WHERE origin IN ({marks}) AND cabin = 'ECONOMY'
+            AND checked_at >= datetime('now', '-12 hours')
             GROUP BY origin, destination, depart_date""", origins)
     # A few Explore leads that look cheap and haven't had a real search lately
     seen = {(r["origin"], r["destination"]) for r in real}
