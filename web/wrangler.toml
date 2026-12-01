@@ -7,7 +7,9 @@ compatibility_flags = ["global_fetch_strictly_public"]
 # API keys should still be added as type "Secret".
 keep_vars = true
 
-# seatdip.com and www (www forwards to the bare domain in index.js). The workers.dev address keeps working.
+# seatdip.com and www (www forwards to the bare domain in index.js). The workers.dev address keeps
+# working too: the Claude connector, older app builds and old links still use it.
+workers_dev = true
 routes = [
   { pattern = "seatdip.com", custom_domain = true },
   { pattern = "www.seatdip.com", custom_domain = true },
