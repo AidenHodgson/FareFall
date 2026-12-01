@@ -1,0 +1,35 @@
+// Asks each operator for a price on one leg, one operator at a time, and
+// keeps going when one fails. Every result has the same shape, so the site
+// can later show "Trenitalia €29.90, DB €39.90, SBB needs key" side by side.
+
+import * as db from './adapters/db.js';
+import * as trenitalia from './adapters/trenitalia.js';
+import * as sbb from './adapters/sbb.js';
+import {bestOffer} from './offer.js';
+import {describeError, sleep} from './util.js';
+
+export const ADAPTERS = {db, trenitalia, sbb};
+
+export function pickAdapters(only) {
+	const wanted = String(only ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+	if (!wanted.length) return Object.values(ADAPTERS);
+	const unknown = wanted.filter((w) => !ADAPTERS[w]);
+	if (unknown.length) throw new Error(`unknown operator: ${unknown.join(', ')}`);
+	return wanted.map((w) => ADAPTERS[w]);
+}
+
+export async function priceLeg(leg, {date, adapters = Object.values(ADAPTERS), pauseMs = 1500} = {}) {
+	const results = [];
+	for (const adapter of adapters) {
+		const started = Date.now();
+		let r;
+		try {
+			r = await adapter.priceLeg(leg, {date});
+		} catch (e) {
+			r = {status: 'error', error: describeError(e)};
+		}
+		results.push({operator: adapter.name, label: adapter.label, ms: Date.now() - started, offers: [], ...r});
+		if (r.status !== 'needs_key') await sleep(pauseMs);
+	}
+	return {leg, date, results, best: bestOffer(results.flatMap((r) => r.offers ?? []))};
+}

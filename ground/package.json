@@ -1,0 +1,16 @@
+{
+  "name": "seatdip-ground",
+  "private": true,
+  "description": "Prototype: prices European train legs straight from the operators (DB, Trenitalia, SBB)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "route": "node src/run-route.js"
+  },
+  "dependencies": {
+    "db-vendo-client": "6.11.3"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "id": "alps-to-rome",
+  "title": "Milan to Rome through the Alps",
+  "note": "Aiden's July 2026 trip. Vaduz has no train station, so that leg ends with a bus.",
+  "legs": [
+    {
+      "from": {"city": "Milan", "name": "Milano Centrale"},
+      "to": {"city": "Bolzano", "name": "Bolzano", "db": "Bolzano/Bozen"},
+      "dayOffset": 0
+    },
+    {
+      "from": {"city": "Bolzano", "name": "Bolzano", "db": "Bolzano/Bozen"},
+      "to": {"city": "Innsbruck", "name": "Innsbruck Hbf"},
+      "dayOffset": 1
+    },
+    {
+      "from": {"city": "Innsbruck", "name": "Innsbruck Hbf"},
+      "to": {"city": "Garmisch", "name": "Garmisch-Partenkirchen"},
+      "dayOffset": 2
+    },
+    {
+      "from": {"city": "Garmisch", "name": "Garmisch-Partenkirchen"},
+      "to": {"city": "Vaduz", "name": "Vaduz"},
+      "dayOffset": 3
+    },
+    {
+      "from": {"city": "Vaduz", "name": "Vaduz"},
+      "to": {"city": "Lucerne", "name": "Luzern"},
+      "dayOffset": 4
+    },
+    {
+      "from": {"city": "Lucerne", "name": "Luzern"},
+      "to": {"city": "Como", "name": "Como San Giovanni"},
+      "dayOffset": 5
+    },
+    {
+      "from": {"city": "Como", "name": "Como San Giovanni"},
+      "to": {"city": "Rome", "name": "Roma Termini"},
+      "dayOffset": 6
+    }
+  ]
+}

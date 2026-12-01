@@ -1,0 +1,53 @@
+name: Ground price check
+
+# Prototype for the Europe ground planner: prices a sample train route
+# straight from Deutsche Bahn, Trenitalia and SBB and writes what each one
+# returned to the run summary (plus a results.json download). Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      route:
+        description: Route file in ground/routes (name without .json)
+        default: alps-to-rome
+      start_date:
+        description: First travel day, YYYY-MM-DD (blank means three weeks from today)
+        required: false
+        default: ''
+      only:
+        description: Operators to try, comma separated (db, trenitalia, sbb). Blank means all
+        required: false
+        default: ''
+
+concurrency:
+  group: ground-check
+  cancel-in-progress: false
+
+jobs:
+  price:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ground
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ground/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Price the route
+        env:
+          ROUTE: ${{ inputs.route }}
+          START_DATE: ${{ inputs.start_date }}
+          ONLY: ${{ inputs.only }}
+          OJP_FARE_API_KEY: ${{ secrets.OJP_FARE_API_KEY }}
+        run: node src/run-route.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ground-prices
+          path: ground/out/
+          if-no-files-found: ignore
