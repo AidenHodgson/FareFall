@@ -36,14 +36,20 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 - Database: Cloudflare D1 `flight-watch`, id `7fd78c7f-f1f6-4cf9-b942-0403e3873dc8`, binding `DB`.
 - KV `OAUTH_KV` holds connector sign-ins.
 - App bundle id `com.aidenhodgson.seatdip`, EAS profiles in `app/eas.json`, installed via TestFlight.
-- Connector: `https://seatdip.aidentjhodgson.workers.dev/mcp`, email-code sign-in.
-- Email goes out through Aiden's Gmail over SMTP (Worker for sign-in codes, Actions for alerts).
+- Connector: `https://seatdip.com/mcp` (the workers.dev `/mcp` keeps working for old connections), email-code sign-in.
+- Email goes out through Aiden's Gmail over SMTP (Worker for sign-in codes, Actions for alerts), with
+  `Reply-To: alerts@seatdip.com`. Cloudflare Email Routing forwards alerts@seatdip.com to aidentjhodgson@gmail.com.
+  Sending as @seatdip.com would need Cloudflare Email Sending (Workers Paid, $5/mo) or Resend (free tier).
 
 ## How a sale is decided
 
 Google's own typical price and usual range for each exact trip: the fare is below the usual range, at
-least 30% under typical, and saves at least $150. Aiden's own account prefers Delta-marketed itineraries,
-falling back to other airlines where Delta doesn't fly.
+least 30% under typical, and saves at least $150. A person's airline pick (Aiden's is Delta) decides which
+itineraries can trigger their sale alerts.
+
+Prices shown are one number per flight for everyone: `latestRows` in `web/src/board.js` keeps the latest check of
+each route, cabin and date pair from the last 24 hours, and the headline is the cheapest on any airline. A
+person's airline pick only adds a second line ("On Delta: $722", `mineNote`).
 
 ## Workflows
 
