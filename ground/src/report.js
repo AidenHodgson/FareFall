@@ -87,7 +87,7 @@ export function buildMarkdown(run) {
 			lines.push(bits.join(', '));
 			if (r.error) lines.push(`  - error: ${r.error}`);
 			if (r.note) lines.push(`  - note: ${r.note}`);
-			const priced = (r.offers ?? []).filter((o) => o.price != null).sort((a, b) => a.price - b.price).slice(0, 3);
+			const priced = (r.offers ?? []).filter((o) => o.price != null).sort((a, b) => (a.partialFare - b.partialFare) || (a.price - b.price)).slice(0, 3);
 			for (const o of priced) {
 				const trains = o.trains.length ? ` ${o.trains.join(' + ')}` : '';
 				const changes = o.changes == null ? '' : `, ${o.changes} change${o.changes === 1 ? '' : 's'}`;

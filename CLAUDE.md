@@ -22,12 +22,13 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 | `flightwatch/` | Python price checker (runs in GitHub Actions). `main.py` is the entry; `search.py` uses the `fli` Google Flights scraper; `deals.py` decides sales; `radar.py` is the Explore scan; `mailer.py`/`outbox.py` send email |
 | `tests/` | pytest suite for the checker |
 | `web/` | Cloudflare Worker `seatdip`: website, admin page, `/api/v1` for the app, `/chat`, MCP connector (`mcp.js`, `oauth.js`) |
+| `ground/` | Europe ground planner prototype (Node). `src/adapters/` has one file per rail operator (`db.js`, `trenitalia.js`, `sbb.js`), all returning the same offer shape; `pricer.js` asks each in turn; `run-route.js` prices a route file from `routes/`. Tests: `cd ground && npm test` |
 | `web/redirect/` | Tiny Worker that forwards the old flightwatch and farefall workers.dev addresses |
 | `app/` | Expo SDK 58 iPhone app (Expo Router, routes in `app/src/app/`). Read `app/AGENTS.md` before touching it |
 | `schema.sql`, `migrations/` | D1 schema. Changes are applied by hand (see below) |
 | `data/` | `places.json`, `schools.json` (school break dates) |
 | `docs/` | `CONNECTOR.md` (how the connector works), `DIRECTORY-LISTING.md` (answers for the Claude directory form) |
-| `.github/workflows/` | `check.yml` price check, `send-emails.yml`, `digest.yml` (Sun/Wed check-in), `finder.yml`, `deploy-web.yml`, `preview-emails.yml` |
+| `.github/workflows/` | `check.yml` price check, `send-emails.yml`, `digest.yml` (Sun/Wed check-in), `finder.yml`, `deploy-web.yml`, `preview-emails.yml`, `ground-check.yml` (manual ground price check) |
 
 ## Live pieces
 
@@ -92,13 +93,24 @@ bottom). Deals has two layouts: big quick-glance cards (default) and a dense lis
 Sign-ups come through the site; Aiden can also add people from `/admin/<ADMIN_KEY>`. Never email real
 users (invites, test blasts) without Aiden's OK. Use `preview-emails.yml` or the admin page's test emails.
 
+### Price a ground route (prototype)
+
+Operator APIs can't be reached from the Claude sandbox, so test through Actions:
+`gh api -X POST repos/AidenHodgson/SeatDip/actions/workflows/ground-check.yml/dispatches -f ref=main -f "inputs[start_date]=YYYY-MM-DD" -f "inputs[only]=trenitalia,sbb"`.
+The summary is on the run page; `results.json` is in the run's download (artifact). Rules for operators: identify
+ourselves in the user agent, stay slow, cache, and if an operator blocks or objects, stop. Don't route around a
+block with another of their endpoints. Status so far: Trenitalia works without a key (only `SALEABLE` options
+count as buyable); DB's app API answers HTTP 452 OPS_BLOCKED from GitHub's servers, so the adapter stops after
+the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
+
 ## Secrets (names only)
 
 - Worker (`npx wrangler secret put NAME` in `web/`, or Cloudflare > Workers & Pages > seatdip > Settings >
   Variables and Secrets, type Secret): `ADMIN_KEY`, `GITHUB_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD`,
   `ANTHROPIC_API_KEY` (turns on Ask Seatdip chat), `TRAVELPAYOUTS_TOKEN` (whole-trip cost; optional).
   `keep_vars = true` keeps dashboard variables across deploys.
-- GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`.
+- GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`,
+  optional `OJP_FARE_API_KEY` (SBB fares for the ground pricer, free from opentransportdata.swiss).
 - Local deploys need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
 ## Gotchas
