@@ -1,0 +1,104 @@
+# Seatdip: notes for Claude
+
+Seatdip is Aiden's free flight sale alert service: a website, an iPhone app and a Claude connector.
+It started as Flightwatch, became FareFall, then Seatdip (both older names were taken). Users are Aiden,
+his dad and friends, but it should work for anyone. School breaks are optional, never required.
+
+## Working rules
+
+- **Do as much as you can yourself.** Test, commit, push to `main` and deploy without asking. Ask first only
+  before deleting data, emailing real users, or anything that costs money.
+- When something has to run on Aiden's Windows PC (EAS builds, `wrangler login`, setting a secret), give a
+  PowerShell code block he can paste. His clone is at `C:\Users\aiden\code\FareFall` (old folder name).
+  Mention the Cloudflare or GitHub dashboard alternative when there is one.
+- Write for a non-expert reader in replies: plain words, no em dashes, explain new terms once.
+- Never commit secrets. They live as Worker secrets or GitHub Actions secrets (list below).
+- Keep Basecamp current (project `personal`): add next steps as tasks, check them off when done.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `flightwatch/` | Python price checker (runs in GitHub Actions). `main.py` is the entry; `search.py` uses the `fli` Google Flights scraper; `deals.py` decides sales; `radar.py` is the Explore scan; `mailer.py`/`outbox.py` send email |
+| `tests/` | pytest suite for the checker |
+| `web/` | Cloudflare Worker `seatdip`: website, admin page, `/api/v1` for the app, `/chat`, MCP connector (`mcp.js`, `oauth.js`) |
+| `web/redirect/` | Tiny Worker that forwards the old flightwatch and farefall workers.dev addresses |
+| `app/` | Expo SDK 58 iPhone app (Expo Router, routes in `app/src/app/`). Read `app/AGENTS.md` before touching it |
+| `schema.sql`, `migrations/` | D1 schema. Changes are applied by hand (see below) |
+| `data/` | `places.json`, `schools.json` (school break dates) |
+| `docs/` | `CONNECTOR.md` (how the connector works), `DIRECTORY-LISTING.md` (answers for the Claude directory form) |
+| `.github/workflows/` | `check.yml` price check, `send-emails.yml`, `digest.yml` (Sun/Wed check-in), `finder.yml`, `deploy-web.yml`, `preview-emails.yml` |
+
+## Live pieces
+
+- Site: https://seatdip.com (custom domain on the Worker). `seatdip.aidentjhodgson.workers.dev` stays on on
+  purpose: the connector, older app builds and old links use it.
+- Database: Cloudflare D1 `flight-watch`, id `7fd78c7f-f1f6-4cf9-b942-0403e3873dc8`, binding `DB`.
+- KV `OAUTH_KV` holds connector sign-ins.
+- App bundle id `com.aidenhodgson.seatdip`, EAS profiles in `app/eas.json`, installed via TestFlight.
+- Connector: `https://seatdip.aidentjhodgson.workers.dev/mcp`, email-code sign-in.
+- Email goes out through Aiden's Gmail over SMTP (Worker for sign-in codes, Actions for alerts).
+
+## How a sale is decided
+
+Google's own typical price and usual range for each exact trip: the fare is below the usual range, at
+least 30% under typical, and saves at least $150. Aiden's own account prefers Delta-marketed itineraries,
+falling back to other airlines where Delta doesn't fly.
+
+## Workflows
+
+### Ship a change (site, checker or app code)
+
+1. Make the change. Run what applies:
+   - Checker: `python -m pytest -q`
+   - Worker: `cd web && npm ci && npx wrangler d1 execute flight-watch --local --file ../schema.sql && npx wrangler dev --local --port 8787 --var ADMIN_KEY:test`, then `curl` the routes you touched (POST forms with `-X POST -d`).
+   - App: `cd app && npx tsc --noEmit && npx expo lint`, and `npx expo export --platform ios --output-dir /tmp/appexport` to prove it bundles.
+2. Commit as Aiden: `git -c user.name="Aiden Hodgson" -c user.email="278244428+AidenHodgson@users.noreply.github.com" commit -m "..."`. Short subject, plain-English body.
+3. `git push origin main`. Anything under `web/` deploys itself through `deploy-web.yml`.
+4. Verify live: wait about a minute, `curl` the changed pages on https://seatdip.com, screenshot the main ones, and check the deploy run (below). A change isn't done until it's confirmed live.
+5. App code only reaches the phone with a new EAS build (Aiden runs it). Icon and native config changes always need a build, not an update.
+
+### Change the database
+
+No migration tool. Run `ALTER TABLE` / `CREATE TABLE` against the live database with the Cloudflare
+connector's D1 query tool (database id above) or `npx wrangler d1 execute flight-watch --remote --command "..."`.
+Then update `schema.sql` so it matches, and add a file in `migrations/` for anything big.
+
+### Check that price checks are healthy
+
+- A Worker cron starts `check.yml` at 5 past every hour; GitHub's own every-3-hours schedule is a backup.
+  A run skips itself if one started in the last 40 minutes.
+- Query D1 for freshness: `MAX(checked_at)` in `prices`, `MAX(last_full)` in `route_state`, and the
+  `settings` rows `check_started`, `cf_dispatch`, `watchdog`.
+- Action runs and logs: use `env -u GH_TOKEN gh run list -R AidenHodgson/SeatDip ...` (the default
+  `GH_TOKEN` conflicts). Logs come as a zip: `curl -sL .../actions/runs/<id>/logs -o logs.zip`.
+- The watchdog emails Aiden at most every 12 hours if checks go stale for 6 hours or the last 3 fail.
+
+### Design changes
+
+Mock first on a design canvas, let Aiden pick, then rebuild the site and app to match. Current direction:
+dark frosted-glass dashboard, labeled left side nav (top menu on phones), blurred airport photo behind,
+fill each page so the photo barely shows. Home is the "Home 1" layout (no scrolling, chat bar along the
+bottom). Deals has two layouts: big quick-glance cards (default) and a dense list.
+
+### Users and email
+
+Sign-ups come through the site; Aiden can also add people from `/admin/<ADMIN_KEY>`. Never email real
+users (invites, test blasts) without Aiden's OK. Use `preview-emails.yml` or the admin page's test emails.
+
+## Secrets (names only)
+
+- Worker (`npx wrangler secret put NAME` in `web/`, or Cloudflare > Workers & Pages > seatdip > Settings >
+  Variables and Secrets, type Secret): `ADMIN_KEY`, `GITHUB_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `ANTHROPIC_API_KEY` (turns on Ask Seatdip chat), `TRAVELPAYOUTS_TOKEN` (whole-trip cost; optional).
+  `keep_vars = true` keeps dashboard variables across deploys.
+- GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`.
+- Local deploys need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
+
+## Gotchas
+
+- GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
+  uses several cron times plus once-per-day logic in the script (see `digest.yml`).
+- `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.
+- Explore radar prices run 30 to 45% low; they only flag routes and are never shown or emailed.
+- The app needs `legacy-peer-deps` (`app/.npmrc`) for Expo's react-dom peer mismatch.
