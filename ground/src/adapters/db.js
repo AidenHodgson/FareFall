@@ -34,6 +34,14 @@ function getClient() {
 	return client;
 }
 
+// DB answers HTTP 452 "OPS_BLOCKED" when it refuses our traffic outright.
+// We treat that as DB saying no and stop there, rather than trying another
+// DB endpoint to get around it.
+export function isBlocked(e) {
+	const status = e?.statusCode ?? e?.response?.status;
+	return status === 452 || /OPS_BLOCKED/.test(String(e?.message ?? ''));
+}
+
 async function findStop(c, query) {
 	const results = await c.locations(query, {results: 3, addresses: false, poi: false});
 	const stop = results.find((r) => r.type === 'stop' || r.type === 'station') ?? results[0];
@@ -60,6 +68,15 @@ export function journeyToOffer(j, checkedAt) {
 }
 
 export async function priceLeg(leg, {date}) {
+	try {
+		return await priceLegUnsafe(leg, {date});
+	} catch (e) {
+		if (isBlocked(e)) return {status: 'blocked', note: 'DB refused the request (HTTP 452 OPS_BLOCKED)'};
+		throw e;
+	}
+}
+
+async function priceLegUnsafe(leg, {date}) {
 	const c = getClient();
 	const from = await findStop(c, leg.from.db ?? leg.from.name);
 	const to = await findStop(c, leg.to.db ?? leg.to.name);

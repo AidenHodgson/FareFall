@@ -17,6 +17,10 @@ on:
         description: Operators to try, comma separated (db, trenitalia, sbb). Blank means all
         required: false
         default: ''
+      raw:
+        description: Keep raw Trenitalia answers in the download, for debugging
+        type: boolean
+        default: false
 
 concurrency:
   group: ground-check
@@ -43,6 +47,7 @@ jobs:
           ROUTE: ${{ inputs.route }}
           START_DATE: ${{ inputs.start_date }}
           ONLY: ${{ inputs.only }}
+          RAW: ${{ inputs.raw && '1' || '' }}
           OJP_FARE_API_KEY: ${{ secrets.OJP_FARE_API_KEY }}
         run: node src/run-route.js
       - uses: actions/upload-artifact@v4

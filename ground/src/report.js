@@ -41,6 +41,8 @@ export function cell(result) {
 		case 'no_price': return 'no price';
 		case 'not_found': return 'stop not found';
 		case 'needs_key': return 'needs key';
+		case 'blocked': return 'blocked';
+		case 'no_route': return 'no trains';
 		default: return 'error';
 	}
 }

@@ -69,17 +69,29 @@ export async function priceLeg(leg, {date}) {
 	if (!from || !to) {
 		return {status: 'not_found', note: `no Trenitalia station for ${from ? leg.to.name : leg.from.name}`};
 	}
-	const data = await fetchJson(`${BASE}/ticket/solutions`, {
-		method: 'POST',
-		headers: HEADERS,
-		body: JSON.stringify(solutionsBody(from.id, to.id, date)),
-	});
+	let data;
+	try {
+		data = await fetchJson(`${BASE}/ticket/solutions`, {
+			method: 'POST',
+			headers: HEADERS,
+			body: JSON.stringify(solutionsBody(from.id, to.id, date)),
+		});
+	} catch (e) {
+		// Trenitalia answers 400 when it simply has no trains for the pair.
+		if (e.status === 400 && /no travel solutions/i.test(e.message)) {
+			return {status: 'no_route', matched: {from: from.name, to: to.name}, offers: []};
+		}
+		throw e;
+	}
 	const checkedAt = new Date().toISOString();
-	const offers = (data?.solutions ?? []).map((s) => solutionToOffer(s, checkedAt));
+	const solutions = data?.solutions ?? [];
+	const offers = solutions.map((s) => solutionToOffer(s, checkedAt));
 	const priced = offers.filter((o) => o.price != null);
 	return {
 		status: priced.length ? 'ok' : 'no_price',
 		matched: {from: from.name, to: to.name},
 		offers,
+		// RAW=1 keeps two untouched solutions for checking what a price covers
+		raw: process.env.RAW ? solutions.slice(0, 2) : undefined,
 	};
 }
