@@ -7,6 +7,12 @@ compatibility_flags = ["global_fetch_strictly_public"]
 # API keys should still be added as type "Secret".
 keep_vars = true
 
+# seatdip.com and www (www forwards to the bare domain in index.js). The workers.dev address keeps working.
+routes = [
+  { pattern = "seatdip.com", custom_domain = true },
+  { pattern = "www.seatdip.com", custom_domain = true },
+]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "flight-watch"

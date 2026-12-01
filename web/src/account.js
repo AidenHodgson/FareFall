@@ -4,7 +4,7 @@
 //   /u/<token>/routes    add, edit and remove routes, route packs
 //   /u/<token>/settings  alerts, check-in email, airlines, sign out on this device
 
-import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
+import { bestPerRoute, fareCard, latestRows, sortFares, mineNote } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
   MAX_ROUTES, NEARBY, NEARBY_SAVINGS, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
@@ -138,7 +138,7 @@ export async function accountHome(env, user, base, msg) {
       <div class="row between small muted nowrap"><span>${f.origin} &rarr; ${f.destination}</span>${f.pct > 0 ? `<b class="salecolor">${f.pct}% under</b>` : ""}</div>
       <div class="c">${cityOf(f.destination)}</div>
       <div class="row nowrap" style="gap:8px;align-items:baseline"><span class="p${f.sale ? " salecolor" : ""}">${money(f.price)}</span>${f.typical > f.price ? `<s class="muted small">${money(f.typical)}</s>` : ""}</div>
-      <div class="small" style="color:#c7d3d9">${short(f.depart)} to ${short(f.ret)}${f.carrier.length ? ` &middot; ${esc(airlineName(f.carrier[0]))}` : ""}</div></a>`;
+      <div class="small" style="color:#c7d3d9">${short(f.depart)} to ${short(f.ret)}${f.carrier.length ? ` &middot; ${esc(airlineName(f.carrier[0]))}` : ""}</div>${mineNote(f) ? `<div class="small mine">${esc(mineNote(f))}</div>` : ""}</a>`;
   const nearby = (user.nearby || "").split(",").filter(Boolean);
   const body = `
   <div class="homegrid${chatOn() ? " withchat" : ""}">
@@ -444,7 +444,7 @@ export async function accountSettings(env, user, base, msg) {
       <div class="setcol">
         <section class="glass panel grow" id="airlines"><h2>Airlines</h2>
           <form data-dirty method="post" action="${base}/airlines" class="stack" style="gap:12px">${hid}
-            <div class="small muted">Pick the ones you'd fly, or none for any airline. Partners count too.</div>
+            <div class="small muted">Sale alerts use these (partners count too). Prices everywhere stay the cheapest on any airline, the same for everyone, with yours shown beside them.</div>
             <div class="ticks">${AIRLINES.map(([c, n]) => tick("airline", c, wanted.has(c), esc(n))).join("")}</div>
             <div class="seg"><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label></div>
             <button class="savebtn">Save airlines</button>
@@ -473,7 +473,7 @@ export async function loadUser(env, user) {
   const near = new Set((user.nearby || "").split(",").filter(Boolean));
   const activeDests = new Set(watches.filter((w) => w.active).map((w) => `${w.destination}-${w.cabin}`));
   const fares = bestPerRoute(rows, {
-    airlines: wanted, mode: user.airline_mode || "prefer",
+    airlines: wanted,
     keep: (r) => active.has(`${r.origin}-${r.destination}-${r.cabin}`) ||
       (near.has(r.origin) && activeDests.has(`${r.destination}-${r.cabin}`)),
   });
@@ -500,7 +500,7 @@ function airlineForm(user, base, wanted) {
   const mode = user.airline_mode || "prefer";
   return `<form method="post" action="${base}/airlines" class="card stack">
     <input type="hidden" name="back" value="settings">
-    <p class="muted small" style="margin:0">Pick the airlines you'd fly. A trip counts if any flight in it is on one of them, so Delta includes Delta plus a partner like KLM or Korean Air. Pick none for any airline.</p>
+    <p class="muted small" style="margin:0">Pick the airlines you'd fly. Sale alerts count a trip if any flight in it is on one of them, so Delta includes partners like KLM or Korean Air. Prices on pages stay the cheapest on any airline, with yours shown beside them. Pick none for any airline.</p>
     <div class="chips">${AIRLINES.map(([c, n]) => `<label class="chip"><input type="checkbox" name="airline" value="${c}"${chosen.has(c) ? " checked" : ""}> ${n}</label>`).join("")}</div>
     <label class="inline"><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}> Use these, but show other airlines on routes they don't fly</label>
     <label class="inline"><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}> Only these airlines, always</label>
@@ -532,7 +532,7 @@ function routesList(watches, base, lowBy) {
       return `<details class="${w.active ? "" : "paused"}">
         <summary><div><b>${esc(CITY[w.destination] || w.destination)}</b> <span class="muted small">${w.destination}</span>
           <div class="muted small">${w.origin !== DEFAULT_ORIGIN ? `from ${w.origin}, ` : ""}${CABIN_NAMES[w.cabin] || w.cabin}, ${w.min_nights}-${w.max_nights} nights${w.max_stops === 0 ? ", nonstop" : w.max_stops === 1 ? ", 1 stop max" : ""}, next ${w.months_ahead} mo${w.active ? "" : " &middot; paused"}</div></div>
-          <div class="row nowrap">${f ? `<span class="${f.sale ? "badge sale" : "muted small"}">${money(f.price)}</span>` : ""}<span class="chev">&rsaquo;</span></div></summary>
+          <div class="row nowrap">${f ? `<span class="${f.sale ? "badge sale" : "muted small"}"${mineNote(f) ? ` title="${esc(mineNote(f))}"` : ""}>${money(f.price)}</span>` : ""}<span class="chev">&rsaquo;</span></div></summary>
         <form data-ajax method="post" action="${base}/watch/${w.id}" class="stack">
           <input type="hidden" name="back" value="routes">
           <a class="small" href="/r/${w.origin}-${w.destination}">Price history and every date for this route &rsaquo;</a>

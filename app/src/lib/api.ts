@@ -9,6 +9,8 @@ export type Fare = {
   origin: string; destination: string; city: string; from_city: string; price: number; typical: number | null;
   range: [number, number] | null; pct_off: number | null; sale: boolean; depart: string; return: string;
   airlines: string[]; stops: number | null; region: string; average: number | null; dates_checked: number | null; with_bag: number | null;
+  // Signed-in people with airlines picked: "On Delta: $722" when the cheapest flight isn't on them
+  note?: string | null;
 };
 export type RouteDetail = {
   best: Fare; dates: { depart: string; return: string; price: number }[]; history: [string, number][];

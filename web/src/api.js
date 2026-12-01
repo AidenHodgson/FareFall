@@ -11,7 +11,7 @@
 //   GET  /api/v1/weekends?from=ATL  /calendar/day?from=ATL&day=2027-03-04  /finder?vibe=beach&when=m:2027-03
 //   POST /api/v1/chat {messages}              (signed in) Ask Seatdip, once ANTHROPIC_API_KEY is set
 //   POST /api/v1/action/<name>  {...}           (signed in) the website's form actions, as JSON
-import { bestPerRoute, latestRows, sortFares } from "./board.js";
+import { bestPerRoute, latestRows, sortFares, mineNote } from "./board.js";
 import { CITY, airlineName } from "./data.js";
 import { bookOrWait, trueCost } from "./cost.js";
 import { checkCode, sendCode } from "./auth.js";
@@ -29,7 +29,10 @@ function fareOut(f) {
   return { origin: f.origin, destination: f.destination, city: CITY[f.destination] || f.destination, from_city: CITY[f.origin] || f.origin,
     price: f.price, typical: f.typical, range: f.rangeLow ? [f.rangeLow, f.rangeHigh] : null, pct_off: f.pct, sale: f.sale,
     depart: f.depart, return: f.ret, airlines: f.carrier.map(airlineName), stops: f.stops, region: f.region,
-    average: f.avg ?? null, dates_checked: f.checked ?? null, with_bag: trueCost(f).total };
+    average: f.avg ?? null, dates_checked: f.checked ?? null, with_bag: trueCost(f).total,
+    // Only for a signed-in person with airlines picked: their best fare on those airlines
+    ...(f.mineAirlines ? { on_your_airlines: f.mine ? { price: f.mine.price, depart: f.mine.depart, return: f.mine.ret,
+      airlines: f.mine.carrier.map(airlineName) } : null, note: mineNote(f) || null } : {}) };
 }
 
 async function bearer(request, env) {

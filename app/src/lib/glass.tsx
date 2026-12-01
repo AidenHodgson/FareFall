@@ -159,6 +159,7 @@ export function SaleCard({ f, wide }: { f: Fare; wide?: boolean }) {
         {f.typical && f.typical > f.price ? <T style={{ color: c.muted, fontSize: 13, textDecorationLine: "line-through" }}>{money(f.typical)}</T> : null}
       </View>
       <T style={{ fontSize: 12, color: c.soft }}>{shortDate(f.depart)} to {shortDate(f.return)}{f.airlines[0] ? ` · ${f.airlines[0]}` : ""}</T>
+      {f.note ? <T style={{ fontSize: 12, color: "#9fd4ff", marginTop: 2 }}>{f.note}</T> : null}
     </Glass>
   );
 }

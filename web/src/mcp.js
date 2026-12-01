@@ -27,7 +27,8 @@ const SERVER_INFO = {
 };
 const INSTRUCTIONS =
   "Seatdip is a free flight sale alert service. It checks real round-trip fares (mostly economy, from Google Flights data) on the routes people watch " +
-  "and emails them when one goes on sale. A sale means below Google's usual range, at least 30% under the typical price and at least $150 saved. " +
+  "and shows the same price for a given flight to everyone. Prices are the cheapest on any airline; on_your_airlines is the person's own airline pick. " +
+  "It emails people when one goes on sale. A sale means below Google's usual range, at least 30% under the typical price and at least $150 saved. " +
   "Prices are in US dollars, round trip, per person. Only quote prices a tool returned, and say fares can change before booking. " +
   "Use 3-letter airport codes (ATL, LIS) in tool calls. Pages on the site: /r/ATL-LIS for a route, /calendar, /weekends, /finder. " +
   "Only change the person's routes, trips, budget watches or settings when they ask. Write plainly and never use em dashes.";
@@ -218,7 +219,8 @@ const tools = [
         routes: d.routes.map((r) => {
           const o = byId[r.id] || {}, f = best[`${r.origin}-${r.destination}`];
           return { id: r.id, route: `${r.origin}-${r.destination}`, nights: r.nights, paused: !r.active, cabin: o.cabin, months_ahead: o.months_ahead,
-            drop_pct: o.drop_pct, max_price: o.max_price, nonstop_only: o.max_stops === 0, best_now: f ? { price: f.price, typical: f.typical, on_sale: f.sale, leave: f.depart, back: f.return } : null };
+            drop_pct: o.drop_pct, max_price: o.max_price, nonstop_only: o.max_stops === 0, best_now: f ? { price: f.price, typical: f.typical, on_sale: f.sale, leave: f.depart, back: f.return,
+              ...(f.on_your_airlines !== undefined ? { on_your_airlines: f.on_your_airlines } : {}) } : null };
         }),
         trips: d.trips.map((t) => ({ id: t.id, route: `${t.origin}-${t.destination}`, leave: t.depart_date, back: t.return_date, paid: t.price_paid,
           airline: t.airline, alert_when_drops_by: t.min_drop, last_price: t.last_price ?? null })),

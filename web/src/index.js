@@ -55,6 +55,8 @@ export default {
   // The OAuth provider (oauth.js) answers the connector's sign-in endpoints and /mcp itself,
   // and passes everything else to site() unchanged.
   async fetch(request, env, ctx) {
+    const u = new URL(request.url);
+    if (u.hostname === "www.seatdip.com") { u.hostname = "seatdip.com"; return Response.redirect(u.toString(), 301); }
     return providerFor(new URL(request.url).origin, site).fetch(request, env, ctx);
   },
 };

@@ -6,28 +6,31 @@ export function flightsUrl(o, d, dep, ret) {
   return `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${dep} through ${ret}`)}`;
 }
 
-// Rows from the most recent check (a run takes a few minutes, so take a window)
+// The latest checked price for every flight (route, cabin and dates) from the last day.
+// One row per flight, so a given trip shows the same number on every page and to everyone,
+// however many people watch the route and whichever trip length was checked last.
+export const FRESH_HOURS = 24;
 export async function latestRows(env) {
   const last = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
   if (!last?.t) return { rows: [], checkedAt: null };
   const { results } = await env.DB.prepare(
-    // Each route's own latest check (its dates are all searched within a minute or two),
-    // so two runs close together never get counted twice
     `SELECT p.origin, p.destination, p.cabin, p.depart_date, p.return_date, p.price, p.typical, p.range_low,
-            p.range_high, p.airline, p.stops, p.airline_prices
+            p.range_high, p.airline, p.stops, p.airline_prices, p.checked_at
      FROM prices p
-     JOIN (SELECT origin, destination, cabin, MAX(checked_at) AS m FROM prices
-           WHERE checked_at >= datetime(?, '-12 hours') GROUP BY origin, destination, cabin) x
-       ON x.origin = p.origin AND x.destination = p.destination AND x.cabin = p.cabin
-     WHERE p.checked_at >= datetime(?, '-12 hours') AND p.checked_at >= datetime(x.m, '-20 minutes')`
-  ).bind(last.t, last.t).all();
+     JOIN (SELECT MAX(id) AS id FROM prices
+           WHERE checked_at >= datetime(?, '-${FRESH_HOURS} hours') AND depart_date > date('now')
+           GROUP BY origin, destination, cabin, depart_date, return_date) x ON x.id = p.id`
+  ).bind(last.t).all();
   return { rows: results, checkedAt: last.t };
 }
 
 /**
- * Best fare per route.
- * airlines: codes to filter by ([] = any). mode 'prefer' falls back to any airline
- * on a route where none of them show up; 'only' drops that route.
+ * Best fare per route. The headline price is always the cheapest flight on any airline,
+ * so it matches what everyone else sees for that route.
+ * airlines: a person's airlines. When given, each route also gets .mine, the best fare on
+ *   those airlines (null when none of them showed up), shown beside the headline.
+ * mode 'only' (a filter someone picked on a page, like /fares?airline=DL): the headline
+ *   itself comes from those airlines, and routes they don't fly are dropped.
  * keep(row): optional filter on routes (a person's watch list).
  */
 export function bestPerRoute(rows, { airlines = [], mode = "prefer", keep = null } = {}) {
@@ -38,21 +41,21 @@ export function bestPerRoute(rows, { airlines = [], mode = "prefer", keep = null
     if (!byRoute.has(key)) byRoute.set(key, []);
     byRoute.get(key).push(r);
   }
+  const pick = (cands) => [...cands].sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price)[0];
   const out = [];
   for (const [, list] of byRoute) {
-    let cands = list.map((r) => fareFor(r, airlines)).filter(Boolean);
-    let fellBack = false;
-    if (!cands.length && airlines.length && mode !== "only") {
-      cands = list.map((r) => fareFor(r, [])).filter(Boolean);
-      fellBack = true;
-    }
+    const filterOnly = mode === "only" && airlines.length;
+    const cands = list.map((r) => fareFor(r, filterOnly ? airlines : [])).filter(Boolean);
     if (!cands.length) continue;
-    cands.sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price);
-    const best = cands[0];
-    best.fellBack = fellBack;
+    const best = pick(cands);
     best.saleDates = cands.filter((c) => c.sale).length;
     best.checked = cands.length;
     best.avg = Math.round(cands.reduce((t, c) => t + c.price, 0) / cands.length);
+    if (airlines.length && !filterOnly) {
+      const own = list.map((r) => fareFor(r, airlines)).filter(Boolean);
+      best.mine = own.length ? pick(own) : null;
+      best.mineAirlines = airlines;
+    }
     out.push(best);
   }
   return out;
@@ -90,6 +93,16 @@ export function sortFares(list, sort) {
     : (a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price);
 }
 
+// "On Delta: $722", when someone picked airlines and the cheapest flight isn't on them
+export function mineNote(f) {
+  if (!f.mineAirlines) return "";
+  const names = f.mineAirlines.slice(0, 2).map(airlineName).join(" or ");
+  if (!f.mine) return `No ${names} flights found`;
+  if (f.mine.price === f.price && f.mine.depart === f.depart && f.mine.ret === f.ret) return "";
+  return `On ${names}: ${money(f.mine.price)}`;
+}
+const mineLine = (f) => { const n = mineNote(f); return n ? `<br><span class="mine">${esc(n)}</span>` : ""; };
+
 export function fareCard(f, airlineFilter = "") {
   const who = f.carrier.length ? f.carrier.slice(0, 2).map(airlineName).join(" + ") : "";
   const how = f.stops === 0 ? "nonstop" : f.stops ? `${f.stops} stop${f.stops > 1 ? "s" : ""}` : "";
@@ -105,7 +118,7 @@ export function fareCard(f, airlineFilter = "") {
     </div>
     <div>${badge}</div>
     <div class="meta">${niceDate(f.depart)} to ${niceDate(f.ret)} &middot; ${nights} nights<br>
-      ${[who, how].filter(Boolean).join(", ") || "Round trip"}${f.fellBack ? " (your airlines don't fly this one)" : ""}
+      ${[who, how].filter(Boolean).join(", ") || "Round trip"}${mineLine(f)}
       ${f.rangeLow && f.rangeHigh ? `<br>Usually ${money(f.rangeLow)} to ${money(f.rangeHigh)}` : ""}</div>
     ${f.avg && f.checked > 1 ? `<div class="avgline"><span>Average of ${f.checked} dates checked</span><b>${money(f.avg)}</b>${f.avg > f.price ? `<span class="save">${money(f.avg - f.price)} less</span>` : ""}</div>` : ""}
     <div class="go">Price history and all dates &rsaquo;</div>

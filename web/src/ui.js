@@ -260,6 +260,7 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .danger-zone{margin-top:12px}
 .js .note.flash{display:none}
 .js form[data-dirty] .savebtn{display:none}
+.mine{color:#9fd4ff}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}.two .card{margin:0}
 .claude-hero{display:flex;gap:18px;align-items:center}
 .addsteps{margin:0;padding-left:20px}.addsteps li{margin:0 0 10px}
