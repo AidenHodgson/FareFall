@@ -34,3 +34,9 @@ directory = "./public"
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "3720294c5352457d86fb2df953a13fea"
+
+# Shared copy of the fare board (board.js latestRows), so page views don't re-read the prices table.
+# Free KV allows 1,000 writes a day; the board writes at most about 100.
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "8e3f92308b594935b4d459ece7eb53fa"

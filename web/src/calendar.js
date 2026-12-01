@@ -8,6 +8,7 @@ import { flightsUrl } from "./board.js";
 import { CITY, DEFAULT_ORIGIN, SIGNUP_ORIGINS, airlineName, regionOf } from "./data.js";
 import { HOLIDAYS, SCHOOLS, SCHOOL_KEYS, addDays, breakOn, breaksFor, isoToday } from "./schools.js";
 import { esc, money, niceDate, page } from "./ui.js";
+import { cachedAll } from "./cache.js";
 
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -85,16 +86,16 @@ export async function calendarPage(env, url, me) {
   let day = dayQ && dayQ.startsWith(m) ? dayQ : null;
 
   const [{ results: fares }, { results: weekends }, { results: trips }, { results: origins }] = await Promise.all([
-    env.DB.prepare(
+    cachedAll(`cal:${origin}:${m}`, 900, env.DB.prepare(
       `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM prices
        WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days') AND depart_date BETWEEN ? AND ?
-       GROUP BY depart_date, destination`).bind(origin, start, end).all(),
+       GROUP BY depart_date, destination`).bind(origin, start, end)),
     env.DB.prepare(
       `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM weekend_prices
        WHERE origin = ? AND checked_at >= datetime('now', '-7 days') AND depart_date BETWEEN ? AND ?
        GROUP BY depart_date, destination`).bind(origin, start, end).all(),
     me ? env.DB.prepare("SELECT * FROM bookings WHERE user_id = ? AND return_date >= ? AND depart_date <= ?").bind(me.id, start, end).all() : { results: [] },
-    env.DB.prepare("SELECT DISTINCT origin FROM prices WHERE checked_at >= datetime('now', '-3 days')").all(),
+    cachedAll("cal-origins", 3600, env.DB.prepare("SELECT DISTINCT origin FROM prices WHERE checked_at >= datetime('now', '-3 days')")),
   ]);
   const byDay = {};
   for (const f of fares) (byDay[f.depart_date] ||= []).push({ ...f, kind: "trip" });
@@ -189,11 +190,11 @@ export async function breakPage(env, url, me, schoolKey, breakKey) {
   if (!b) return page("Not found", `<h1>Break not found</h1><p class="lede"><a href="/breaks">See every school break</a>.</p>`, { status: 404, me });
   const fromQ = (url.searchParams.get("from") || "").toUpperCase();
   const origin = /^[A-Z]{3}$/.test(fromQ) ? fromQ : (me ? await homeOf(env, me.id) : null) || s.home;
-  const { results } = await env.DB.prepare(
+  const { results } = await cachedAll(`break:${origin}:${b.start}:${b.end}`, 900, env.DB.prepare(
     `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM prices
      WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days')
        AND depart_date >= ? AND return_date <= ? GROUP BY destination ORDER BY price`
-  ).bind(origin, addDays(b.start, -1), addDays(b.end, 1)).all();
+  ).bind(origin, addDays(b.start, -1), addDays(b.end, 1)));
   const { results: wk } = await env.DB.prepare(
     `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM weekend_prices
      WHERE origin = ? AND checked_at >= datetime('now', '-7 days') AND depart_date >= ? AND return_date <= ? GROUP BY destination ORDER BY price`
@@ -235,8 +236,8 @@ export function breaksIndex(me) {
 
 export async function weekendsPage(env, url, me) {
   const fromQ = (url.searchParams.get("from") || "").toUpperCase();
-  const { results: origins } = await env.DB.prepare(
-    "SELECT DISTINCT origin FROM weekend_prices WHERE checked_at >= datetime('now', '-7 days') ORDER BY origin").all();
+  const { results: origins } = await cachedAll("wk-origins", 3600, env.DB.prepare(
+    "SELECT DISTINCT origin FROM weekend_prices WHERE checked_at >= datetime('now', '-7 days') ORDER BY origin"));
   const list = origins.map((r) => r.origin);
   const origin = list.includes(fromQ) ? fromQ : (me && list.includes(await homeOf(env, me.id)) ? await homeOf(env, me.id) : list[0] || DEFAULT_ORIGIN);
   const { results } = await env.DB.prepare(

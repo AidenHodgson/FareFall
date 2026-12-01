@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS prices (
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_prices_route ON prices(origin, destination, cabin, checked_at);
+-- Airport-only and destination-only lookups (migrations/0004_read_indexes.sql)
+CREATE INDEX IF NOT EXISTS idx_prices_origin ON prices(origin, checked_at);
+CREATE INDEX IF NOT EXISTS idx_prices_dest ON prices(destination, checked_at);
 
 -- Alerts already sent, so nobody gets the same deal twice
 CREATE TABLE IF NOT EXISTS alerts (
@@ -100,6 +103,7 @@ CREATE TABLE IF NOT EXISTS radar (
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_radar_route ON radar(origin, destination, checked_at);
+CREATE INDEX IF NOT EXISTS idx_radar_checked ON radar(checked_at);
 
 -- When each route last got a full check, and why
 CREATE TABLE IF NOT EXISTS route_state (
@@ -147,6 +151,7 @@ CREATE TABLE IF NOT EXISTS explore (
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_explore ON explore(origin, checked_at);
+CREATE INDEX IF NOT EXISTS idx_explore_checked ON explore(checked_at);
 
 -- Friday to Sunday trips, kept apart from the regular route history
 CREATE TABLE IF NOT EXISTS weekend_prices (
@@ -155,6 +160,7 @@ CREATE TABLE IF NOT EXISTS weekend_prices (
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_weekend ON weekend_prices(origin, checked_at);
+CREATE INDEX IF NOT EXISTS idx_weekend_checked ON weekend_prices(checked_at);
 
 -- Every sale Seatdip has seen (for the archive), one row per route and departure month
 CREATE TABLE IF NOT EXISTS deal_log (

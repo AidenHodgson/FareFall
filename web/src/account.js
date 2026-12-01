@@ -10,6 +10,7 @@ import {
   MAX_ROUTES, NEARBY, NEARBY_SAVINGS, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
 } from "./data.js";
 import { HOLIDAYS, SCHOOLS, addDays, breaksFor, isoToday, schoolSelect } from "./schools.js";
+import { cachedAll } from "./cache.js";
 import { VIBES } from "./finder.js";
 import { COORDS } from "./places.js";
 import { ago, chatOn, esc, money, niceDate, page } from "./ui.js";
@@ -53,8 +54,8 @@ export async function homeData(env, user) {
   const [{ results: weekends }, { results: rows }] = await Promise.all([
     env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price, typical FROM weekend_prices
       WHERE origin = ? AND checked_at >= datetime('now', '-3 days') AND depart_date >= ? GROUP BY destination, depart_date ORDER BY price LIMIT 5`).bind(home, today).all(),
-    env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
-      AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today).all(),
+    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
+      AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today)),
   ]);
   const mine = new Set(active.map((w) => w.destination));
   const fromHome = fares.filter((f) => f.origin === home);
@@ -92,8 +93,8 @@ export async function accountHome(env, user, base, msg) {
   const [{ results: weekends }, { results: rows }] = await Promise.all([
     env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price, typical FROM weekend_prices
       WHERE origin = ? AND checked_at >= datetime('now', '-3 days') AND depart_date >= ? GROUP BY destination, depart_date ORDER BY price LIMIT 5`).bind(home, today).all(),
-    env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
-      AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today).all(),
+    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
+      AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today)),
   ]);
   const mine = new Set(active.map((w) => w.destination));
   // Lead with fares from the home airport; nearby airports only fill in if home has none

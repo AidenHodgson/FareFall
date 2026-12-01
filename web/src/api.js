@@ -14,6 +14,7 @@
 import { bestPerRoute, latestRows, sortFares, mineNote } from "./board.js";
 import { CITY, airlineName } from "./data.js";
 import { bookOrWait, trueCost } from "./cost.js";
+import { cachedAll } from "./cache.js";
 import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
 import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
@@ -72,9 +73,9 @@ export async function api(request, env, ctx, parts) {
   if (p === "calendar" && method === "GET") {
     const from = (url.searchParams.get("from") || "ATL").toUpperCase();
     const m = /^\d{4}-\d{2}$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : new Date().toISOString().slice(0, 7);
-    const { results } = await env.DB.prepare(
+    const { results } = await cachedAll(`api-cal:${from}:${m}`, 900, env.DB.prepare(
       `SELECT depart_date, MIN(price) AS price FROM prices WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days')
-       AND substr(depart_date, 1, 7) = ? GROUP BY depart_date ORDER BY depart_date`).bind(from, m).all();
+       AND substr(depart_date, 1, 7) = ? GROUP BY depart_date ORDER BY depart_date`).bind(from, m));
     return json({ from, month: m, days: results });
   }
   if (p === "weekends" && method === "GET") {
@@ -91,9 +92,9 @@ export async function api(request, env, ctx, parts) {
   if (p === "calendar/day" && method === "GET") {
     const from = (url.searchParams.get("from") || "ATL").toUpperCase(), day = url.searchParams.get("day") || "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "day must be YYYY-MM-DD" }, 400);
-    const { results } = await env.DB.prepare(
+    const { results } = await cachedAll(`api-day:${from}:${day}`, 900, env.DB.prepare(
       `SELECT destination, return_date, MIN(price) AS price, typical, airline FROM prices WHERE origin = ? AND cabin = 'ECONOMY'
-       AND checked_at >= datetime('now', '-3 days') AND depart_date = ? GROUP BY destination ORDER BY price LIMIT 20`).bind(from, day).all();
+       AND checked_at >= datetime('now', '-3 days') AND depart_date = ? GROUP BY destination ORDER BY price LIMIT 20`).bind(from, day));
     return json({ from, day, places: results.map((r) => ({ ...r, city: CITY[r.destination] || r.destination,
       airline: r.airline ? r.airline.split(",").slice(0, 2).map(airlineName).join(" + ") : null })) });
   }

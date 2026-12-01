@@ -10,18 +10,47 @@ export function flightsUrl(o, d, dep, ret) {
 // One row per flight, so a given trip shows the same number on every page and to everyone,
 // however many people watch the route and whichever trip length was checked last.
 export const FRESH_HOURS = 24;
+//
+// Building it reads every price from the last day (thousands of rows), and nearly every page,
+// the app, the connector and chat need it. So it's built at most once every BOARD_TTL_MIN minutes
+// and shared: in this instance's memory for a minute, and in KV (CACHE_KV) for every data center.
+// When the saved copy is old but no new prices have landed since (and it's the same day), it's
+// reused without touching the prices table.
+const BOARD_KEY = "board:v1";
+const BOARD_TTL_MIN = 15;
+let boardMem = null; // { at, data }
+
 export async function latestRows(env) {
+  const now = Date.now();
+  if (boardMem && now - boardMem.at < 60_000) return boardMem.data;
+  const kv = env.CACHE_KV;
+  let snap = null;
+  if (kv) { try { snap = await kv.get(BOARD_KEY, { type: "json", cacheTtl: 60 }); } catch {} }
+  if (snap?.data && now - snap.at < BOARD_TTL_MIN * 60_000) {
+    boardMem = { at: now, data: snap.data };
+    return snap.data;
+  }
   const last = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
-  if (!last?.t) return { rows: [], checkedAt: null };
+  const day = new Date().toISOString().slice(0, 10);
+  const data = snap?.data && snap.day === day && snap.data.checkedAt === (last?.t || null)
+    ? snap.data
+    : await buildBoard(env, last?.t);
+  if (kv) { try { await kv.put(BOARD_KEY, JSON.stringify({ at: now, day, data })); } catch {} }
+  boardMem = { at: now, data };
+  return data;
+}
+
+async function buildBoard(env, lastT) {
+  if (!lastT) return { rows: [], checkedAt: null };
   const { results } = await env.DB.prepare(
     `SELECT p.origin, p.destination, p.cabin, p.depart_date, p.return_date, p.price, p.typical, p.range_low,
             p.range_high, p.airline, p.stops, p.airline_prices, p.checked_at
      FROM prices p
-     JOIN (SELECT MAX(id) AS id FROM prices
+     JOIN (SELECT MAX(id) AS id FROM prices INDEXED BY idx_prices_checked -- else SQLite walks the whole table
            WHERE checked_at >= datetime(?, '-${FRESH_HOURS} hours') AND depart_date > date('now')
            GROUP BY origin, destination, cabin, depart_date, return_date) x ON x.id = p.id`
-  ).bind(last.t).all();
-  return { rows: results, checkedAt: last.t };
+  ).bind(lastT).all();
+  return { rows: results, checkedAt: lastT };
 }
 
 /**

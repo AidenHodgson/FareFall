@@ -4,6 +4,7 @@
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import { CITY, NEARBY, REGIONS, regionOf } from "./data.js";
 import { esc, money, page } from "./ui.js";
+import { cachedAll } from "./cache.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -23,9 +24,9 @@ export async function airportPage(env, url, me, origin) {
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
   for (const f of fares) { counts.all++; counts[f.region]++; }
   const shown = sortFares(region === "all" ? fares : fares.filter((f) => f.region === region), "deal");
-  const { results: months } = await env.DB.prepare(
+  const { results: months } = await cachedAll(`from-months:${origin}`, 3600, env.DB.prepare(
     `SELECT destination, substr(depart_date, 1, 7) AS m, MIN(price) AS low FROM prices
-     WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-30 days') GROUP BY destination, m`).bind(origin).all();
+     WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-30 days') GROUP BY destination, m`).bind(origin));
   const byRegion = {};
   for (const r of months) {
     const g = regionOf(r.destination);
@@ -63,9 +64,9 @@ function monthLabel(m) {
 export async function destinationPage(env, url, me, dest, ctx) {
   const { rows } = await latestRows(env);
   const fares = sortFares(bestPerRoute(rows.filter((r) => r.destination === dest)), "price");
-  const { results: months } = await env.DB.prepare(
+  const { results: months } = await cachedAll(`to-months:${dest}`, 3600, env.DB.prepare(
     `SELECT substr(depart_date, 6, 2) AS mo, MIN(price) AS low, AVG(typical) AS typ FROM prices
-     WHERE destination = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-60 days') GROUP BY mo ORDER BY mo`).bind(dest).all();
+     WHERE destination = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-60 days') GROUP BY mo ORDER BY mo`).bind(dest));
   if (!fares.length && !months.length) {
     return page("Not found", `<h1>No fares to ${esc(CITY[dest] || dest)} yet</h1><p class="lede"><a href="/fares">See every route</a>.</p>`, { status: 404, me });
   }
