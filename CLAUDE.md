@@ -115,6 +115,12 @@ the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
 
 ## Gotchas
 
+- **D1's free plan allows 5 million rows read a day for the whole Cloudflare account** (Basecamp's database
+  shares it). Going over blocks every read until midnight UTC; it happened Dec 1, 2026. The board
+  (`latestRows`) is cached in KV `CACHE_KV`; other heavy page queries go through `cachedAll` in
+  `web/src/cache.js`. Any new `prices` query needs a time window on an index (`idx_prices_origin`,
+  `idx_prices_dest`, `idx_prices_checked`, or the route index), pinned with `INDEXED BY` when SQLite
+  might pick the route index for a GROUP BY. Check a new query's cost with the D1 tool's `meta.rows_read`.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
   uses several cron times plus once-per-day logic in the script (see `digest.yml`).
 - `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.
