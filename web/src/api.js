@@ -42,7 +42,24 @@ async function bearer(request, env) {
   return await env.DB.prepare("SELECT * FROM users WHERE token = ?").bind(m[1]).first();
 }
 
+// Every /api/v1 answer is JSON, even when something breaks, so the app can show a real message
+// instead of failing to read an HTML error page ("JSON Parse error: Unexpected character: <").
 export async function api(request, env, ctx, parts) {
+  try {
+    return await handle(request, env, ctx, parts);
+  } catch (e) {
+    console.error(e);
+    // D1 errors include the daily read limit (Dec 1, 2026) and the database being unreachable
+    const db = /D1_|SQLITE|row read limit|exceeded/i.test(String(e?.message || e));
+    return json({
+      error: db ? "Seatdip can't reach its database right now. Try again in a few minutes."
+        : "Something went wrong on Seatdip's side. Try again in a minute.",
+      code: db ? "unavailable" : "server_error",
+    }, db ? 503 : 500);
+  }
+}
+
+async function handle(request, env, ctx, parts) {
   const method = request.method;
   if (method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST" } });
   const url = new URL(request.url);

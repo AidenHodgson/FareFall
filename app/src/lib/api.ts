@@ -47,14 +47,31 @@ export const getToken = () => SecureStore.getItemAsync(KEY);
 export const setToken = (t: string) => SecureStore.setItemAsync(KEY, t);
 export const clearToken = () => SecureStore.deleteItemAsync(KEY);
 
+// Shown instead of a raw "JSON Parse error" when Seatdip answers with something that isn't JSON
+// (an outage page, a gateway error) or can't be reached at all.
+const TROUBLE = "Seatdip is having trouble right now. Try again in a few minutes.";
+const OFFLINE = "Can't reach Seatdip. Check your connection and try again.";
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getToken();
-  const r = await fetch(`${BASE}/api/v1/${path}`, {
-    ...init,
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers || {}) },
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/api/v1/${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers || {}) },
+    });
+  } catch {
+    throw new Error(OFFLINE);
+  }
+  let j: unknown = null;
+  try {
+    j = await r.json();
+  } catch {
+    // Not JSON: an error page from the server or something in between
+  }
+  const said = j !== null && typeof j === "object" && typeof (j as { error?: unknown }).error === "string" ? (j as { error: string }).error : "";
+  if (!r.ok) throw new Error(said || (r.status >= 500 || j === null ? TROUBLE : `Something went wrong (error ${r.status}).`));
+  if (j === null) throw new Error(TROUBLE);
   return j as T;
 }
 const post = <T,>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
