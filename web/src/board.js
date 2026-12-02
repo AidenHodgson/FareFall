@@ -17,7 +17,7 @@ export const FRESH_HOURS = 24;
 // When the saved copy is old but no new prices have landed since (and it's the same day), it's
 // reused without touching the prices table.
 const BOARD_KEY = "board:v1";
-const BOARD_TTL_MIN = 15;
+const BOARD_TTL_MIN = 30; // a build reads about 18,000 rows on live data (Dec 1), so at most ~48 a day
 let boardMem = null; // { at, data }
 
 export async function latestRows(env) {
