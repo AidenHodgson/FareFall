@@ -333,3 +333,27 @@ def test_nearby_not_sent_when_home_is_almost_as_cheap(monkeypatch):
     # both on sale, Nashville only $50 cheaper: you get the Atlanta one, not both
     sent = _run(monkeypatch, db, ByOrigin({"ATL": 1000, "BNA": 950}))
     assert len(sent) == 1 and "Atlanta to Seoul: $1,000" in sent[0][3] and "Nashville" not in sent[0][3]
+
+
+def test_unchanged_fares_are_not_saved_again(monkeypatch):
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
+    db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'FCO')")
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    count = lambda: db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"]
+
+    monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(880, typical=900))
+    main.run()
+    first = count()
+    assert first > 0
+    main.run()
+    assert count() == first  # same fares within 12 hours: nothing new written
+
+    db.execute("UPDATE prices SET checked_at = datetime('now', '-13 hours')")
+    main.run()
+    assert count() == 2 * first  # older than 12 hours: saved again so the board stays fresh
+
+    monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(840, typical=900))
+    main.run()
+    assert count() == 3 * first  # a changed price is always saved

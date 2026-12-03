@@ -131,6 +131,11 @@ the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
   `web/src/cache.js`. Any new `prices` query needs a time window on an index (`idx_prices_origin`,
   `idx_prices_dest`, `idx_prices_checked`, or the route index), pinned with `INDEXED BY` when SQLite
   might pick the route index for a GROUP BY. Check a new query's cost with the D1 tool's `meta.rows_read`.
+- **D1's free plan also allows 100,000 rows written a day for the account** (shared with Basecamp). Each
+  index adds a written row, so one `prices` insert costs 5. Writes were blocked Dec 3, 2026 at 3:51pm ET.
+  The checker now skips a fare that matches a copy saved in the last 12 hours (`RESAVE_HOURS`) and
+  re-checks a route at most every 3 hours (`MIN_HOURS_BETWEEN`). Think twice before adding an index to a
+  table that gets lots of inserts (`prices`, `radar`, `explore`), and check `meta.rows_written`.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
   uses several cron times plus once-per-day logic in the script (see `digest.yml`).
 - `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.

@@ -20,7 +20,8 @@ log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
 ROUTES_PER_RUN = 25       # full checks per run (runs are about hourly), about 6 to 8 minutes
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
-MIN_HOURS_BETWEEN = 2     # don't fully re-check a route more often than this unless flagged
+MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this unless flagged
+RESAVE_HOURS = 12         # an unchanged fare is saved again only after this long (D1 write limit)
 SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
 
 
@@ -324,6 +325,23 @@ def run(test=False, dry_run=False):
                          ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
                          opts[0]["stops"] if opts else None,
                          json.dumps(per_airline, separators=(",", ":")) if per_airline else None])
+        # Skip fares that haven't changed since a copy saved in the last 12 hours. D1's free plan
+        # allows 100,000 rows written a day for the whole account and every prices row costs 5
+        # (the row plus 4 indexes); over half of each day's checks found the same price. A trip
+        # still gets a fresh row at least every 12 hours, inside the board's 24 hour window.
+        if rows:
+            last = {}
+            for p in db.query(
+                    """SELECT depart_date, return_date, price, typical, airline_prices FROM prices
+                       INDEXED BY idx_prices_route
+                       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', ?)
+                       ORDER BY checked_at""",
+                    [origin, dest, cabin, f"-{RESAVE_HOURS} hours"]):
+                last[(p["depart_date"], p["return_date"])] = (p["price"], p["typical"], p["airline_prices"])
+            fresh = [r for r in rows if last.get((r[3], r[4])) != (r[5], r[6], r[11])]
+            if len(fresh) < len(rows):
+                log.info("%s-%s: %d of %d fares unchanged, not saved again", origin, dest, len(rows) - len(fresh), len(rows))
+            rows = fresh
         # One database call per route instead of one per fare (Cloudflare limits API calls)
         for i in range(0, len(rows), 8):  # D1 allows 100 bound values per statement
             chunk = rows[i:i + 8]
