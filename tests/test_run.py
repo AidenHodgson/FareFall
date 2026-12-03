@@ -357,3 +357,36 @@ def test_unchanged_fares_are_not_saved_again(monkeypatch):
     monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(840, typical=900))
     main.run()
     assert count() == 3 * first  # a changed price is always saved
+
+
+def test_write_budget_stops_checks(monkeypatch):
+    class MeteredD1(FakeD1):
+        rows_written = 0
+
+        def query(self, sql, params=None):
+            out = FakeD1.query(self, sql, params)
+            if "INSERT INTO prices" in sql:  # count only fares, so setup writes don't matter
+                self.rows_written += 40
+            return out
+        execute = query
+
+    db = MeteredD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
+    for d in ("FCO", "LHR", "CDG", "LIS"):
+        db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(880, typical=900))
+    monkeypatch.setattr(main, "WRITE_BUDGET", 100)
+    monkeypatch.setenv("RADAR", "0")
+    monkeypatch.setenv("EXTRAS", "0")
+    routes = lambda: db.query("SELECT COUNT(DISTINCT destination) AS n FROM prices")[0]["n"]
+
+    main.run()
+    assert 0 < routes() < 4  # stopped partway once the budget was used
+    assert main.writes_today(db) >= 100
+
+    before = db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"]
+    monkeypatch.setenv("FORCE_CHECK", "1")
+    main.run()
+    assert db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"] == before  # budget spent: skipped

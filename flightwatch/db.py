@@ -18,6 +18,7 @@ class D1:
         self.http = httpx.Client(
             headers={"Authorization": f"Bearer {self.api_token}"}, timeout=30
         )
+        self.rows_written = 0  # D1 bills writes per row (index entries included); see main.WRITE_BUDGET
 
     def query(self, sql, params=None):
         """Run one statement and return its rows as dicts.
@@ -30,6 +31,7 @@ class D1:
             except ValueError:
                 data = {"success": False, "errors": [{"code": r.status_code, "message": r.text[:200]}]}
             if data.get("success"):
+                self.rows_written += int((data["result"][0].get("meta") or {}).get("rows_written") or 0)
                 return data["result"][0].get("results", [])
             errors = data.get("errors") or []
             throttled = r.status_code == 429 or any(e.get("code") in (971, 10429) for e in errors)

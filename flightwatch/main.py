@@ -6,11 +6,12 @@ Usage:
                                         # is working" note
 """
 import argparse
+import atexit
 import json
 import logging
 import os
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from . import airlines, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, trend, window
 from .db import D1
@@ -21,6 +22,9 @@ HISTORY_DAYS = 60
 ROUTES_PER_RUN = 25       # full checks per run (runs are about hourly), about 6 to 8 minutes
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
 MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this unless flagged
+# D1's free plan allows 100,000 rows written a day for the whole Cloudflare account (Basecamp shares it).
+# The checker stops for the day once it has written this many, leaving the rest for the site and Basecamp.
+WRITE_BUDGET = int(os.environ.get("WRITE_BUDGET") or 60000)
 RESAVE_HOURS = 12         # an unchanged fare is saved again only after this long (D1 write limit)
 SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
 
@@ -214,6 +218,31 @@ def sort_out(db, candidates, route_low):
     return per_user
 
 
+def _writes_key():
+    return "writes:" + datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def writes_today(db):
+    """Rows the checker has written today (UTC, the day D1's limit uses)."""
+    rows = db.query("SELECT value FROM settings WHERE key = ?", [_writes_key()])
+    return int(rows[0]["value"]) if rows else 0
+
+
+def record_writes(db):
+    """Add this run's written rows to today's total. Safe to call more than once."""
+    new = getattr(db, "rows_written", 0) - getattr(db, "_recorded", 0)
+    if new <= 0:
+        return
+    db._recorded = getattr(db, "_recorded", 0) + new
+    try:
+        db.execute("""INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+                      ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + excluded.value,
+                      updated_at = excluded.updated_at""", [_writes_key(), new])
+        db.execute("DELETE FROM settings WHERE key LIKE 'writes:%' AND updated_at < datetime('now', '-7 days')")
+    except Exception as e:
+        log.warning("could not record rows written: %s", e)
+
+
 def run(test=False, dry_run=False):
     db = DryRunDB(D1()) if dry_run else D1()
     if dry_run:
@@ -234,7 +263,12 @@ def run(test=False, dry_run=False):
         if last:
             log.info("A check already started at %s UTC. Skipping this one.", last[0]["value"])
             return
+    used = 0 if dry_run else writes_today(db)
+    if used >= WRITE_BUDGET and not test:
+        log.warning("Write budget used up today (%d of %d rows). Skipping until midnight UTC.", used, WRITE_BUDGET)
+        return
     if not dry_run:
+        atexit.register(record_writes, db)
         db.execute("INSERT INTO settings (key, value, updated_at) VALUES ('check_started', datetime('now'), datetime('now')) "
                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
 
@@ -299,6 +333,10 @@ def run(test=False, dry_run=False):
     candidates = []  # (watch, deal) pairs, sorted out per person after every route is checked
     route_low = {}   # (origin, dest, cabin) -> cheapest fare this run
     for (origin, dest, cabin, nights), ws in groups.items():
+        if used + getattr(db, "rows_written", 0) >= WRITE_BUDGET:
+            log.warning("Write budget reached (%d rows today). Stopping checks until midnight UTC.",
+                        used + db.rows_written)
+            break
         months = max(w["months_ahead"] for w in ws)
         history, days_seen = route_history(db, origin, dest, cabin)
         normal = deals.baseline(history, days_seen)
@@ -440,6 +478,8 @@ def run(test=False, dry_run=False):
 
     # Keep the database small: old prices aren't used for "normal" anymore
     db.execute("DELETE FROM prices WHERE checked_at < datetime('now', '-120 days')")
+    if not dry_run:
+        record_writes(db)
     if failed:
         # Prices are saved and unsent deals retry next run. Exit non-zero so the
         # run shows red in GitHub, with the reason as the last line of the log.
