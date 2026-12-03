@@ -1,5 +1,5 @@
 // JSON API for the Seatdip phone app (and anyone who wants the data).
-//   GET  /api/v1/deals?from=ATL&region=europe   best current fare per route
+//   GET  /api/v1/deals?from=ATL&region=europe   best current fare per route (&airline=DL|any; signed in: your airlines)
 //   GET  /api/v1/route/ATL-LIS                   every date checked, trend, book-or-wait
 //   GET  /api/v1/calendar?from=ATL&m=2027-03     cheapest fare leaving each day
 //   POST /api/v1/auth/code    {email}            emails a 6-digit code
@@ -18,7 +18,7 @@ import { cachedAll } from "./cache.js";
 import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
 import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
-import { AIRLINES, NEARBY, NEARBY_SAVINGS, PACKS, SIGNUP_ORIGINS } from "./data.js";
+import { AIRLINES, AIRLINE_CODES, NEARBY, NEARBY_SAVINGS, PACKS, SIGNUP_ORIGINS } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
 import { COORDS } from "./places.js";
 import { SCHOOLS, SCHOOL_KEYS, addDays, breaksFor, isoToday } from "./schools.js";
@@ -33,7 +33,8 @@ function fareOut(f) {
     average: f.avg ?? null, dates_checked: f.checked ?? null, with_bag: trueCost(f).total,
     // Only for a signed-in person with airlines picked: their best fare on those airlines
     ...(f.mineAirlines ? { on_your_airlines: f.mine ? { price: f.mine.price, depart: f.mine.depart, return: f.mine.ret,
-      airlines: f.mine.carrier.map(airlineName) } : null, note: mineNote(f) || null } : {}) };
+      airlines: f.mine.carrier.map(airlineName), typical: f.mine.typical, pct_off: f.mine.pct, sale: f.mine.sale, stops: f.mine.stops } : null,
+      note: mineNote(f) || null } : {}) };
 }
 
 async function bearer(request, env) {
@@ -72,9 +73,16 @@ async function handle(request, env, ctx, parts) {
     const { rows, checkedAt } = await latestRows(env);
     const from = (url.searchParams.get("from") || "").toUpperCase();
     const region = url.searchParams.get("region");
-    let fares = bestPerRoute(from ? rows.filter((r) => r.origin === from) : rows);
+    // Airlines the app puts first: ?airline=DL, ?airline=any for none, else the signed-in person's own.
+    // Each fare then carries on_your_airlines (that airline's best fare, with its own pct_off and sale).
+    const airlineQ = (url.searchParams.get("airline") || "").toUpperCase();
+    const user = airlineQ ? null : await bearer(request, env);
+    const airlines = airlineQ === "ANY" ? [] : AIRLINE_CODES.has(airlineQ) ? [airlineQ]
+      : (user?.airlines || "").split(",").filter((a) => AIRLINE_CODES.has(a));
+    let fares = bestPerRoute(from ? rows.filter((r) => r.origin === from) : rows, { airlines });
     if (region) fares = fares.filter((f) => f.region === region);
-    return json({ checked_at: checkedAt, fares: sortFares(fares, url.searchParams.get("sort") === "price" ? "price" : "deal").map(fareOut) });
+    return json({ checked_at: checkedAt, ...(airlines.length ? { your_airlines: airlines.map(airlineName) } : {}),
+      fares: sortFares(fares, url.searchParams.get("sort") === "price" ? "price" : "deal").map(fareOut) });
   }
   const rm = p.match(/^route\/([A-Z]{3})-([A-Z]{3})$/i);
   if (rm && method === "GET") {

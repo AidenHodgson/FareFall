@@ -502,7 +502,7 @@ async function setSetting(env, key, value) {
 async function currentUser(request, env) {
   const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)fw=([A-Za-z0-9_-]{10,})/);
   if (!m) return null;
-  return await env.DB.prepare("SELECT id, name, token, school FROM users WHERE token = ?").bind(m[1]).first();
+  return await env.DB.prepare("SELECT id, name, token, school, airlines FROM users WHERE token = ?").bind(m[1]).first();
 }
 
 // Remember this person on this device so public pages can link to their page

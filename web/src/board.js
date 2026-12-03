@@ -122,6 +122,31 @@ export function sortFares(list, sort) {
     : (a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price);
 }
 
+// Sales first, then the biggest drop, then the cheapest
+export const dealOrder = (list) => [...list].sort((a, b) =>
+  (b.sale ? 1 : 0) - (a.sale ? 1 : 0) || (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price);
+
+/**
+ * Deals on a person's airlines first, then everything else (the deals page and the app).
+ * fares: from bestPerRoute(rows, { airlines }). A route goes in `yours` when the best fare on
+ * those airlines is itself a sale or 15%+ under typical. That card shows the airline's own fare,
+ * with the cheapest on any airline as a note when it's lower. Every other route that's a deal
+ * goes in `others` with the usual headline fare, so each route shows up once.
+ * best: sales only, no "getting close" fares.
+ */
+export function splitByAirline(fares, { best = false } = {}) {
+  const deal = (f) => !!f && (best ? f.sale : f.sale || f.good);
+  const yours = [], others = [];
+  for (const f of fares) {
+    if (f.mineAirlines && deal(f.mine)) {
+      const lower = f.price < f.mine.price;
+      const who = f.carrier.length ? ` (${airlineName(f.carrier[0])})` : "";
+      yours.push({ ...f.mine, note: lower ? `Cheapest on any airline: ${money(f.price)}${who}` : "" });
+    } else if (deal(f)) others.push(f);
+  }
+  return { yours: dealOrder(yours), others: dealOrder(others) };
+}
+
 // "On Delta: $722", when someone picked airlines and the cheapest flight isn't on them
 export function mineNote(f) {
   if (!f.mineAirlines) return "";
@@ -130,7 +155,7 @@ export function mineNote(f) {
   if (f.mine.price === f.price && f.mine.depart === f.depart && f.mine.ret === f.ret) return "";
   return `On ${names}: ${money(f.mine.price)}`;
 }
-const mineLine = (f) => { const n = mineNote(f); return n ? `<br><span class="mine">${esc(n)}</span>` : ""; };
+const mineLine = (f) => { const n = f.note || mineNote(f); return n ? `<br><span class="mine">${esc(n)}</span>` : ""; };
 
 export function fareCard(f, airlineFilter = "") {
   const who = f.carrier.length ? f.carrier.slice(0, 2).map(airlineName).join(" + ") : "";

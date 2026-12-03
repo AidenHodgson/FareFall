@@ -11,7 +11,11 @@ export type Fare = {
   airlines: string[]; stops: number | null; region: string; average: number | null; dates_checked: number | null; with_bag: number | null;
   // Signed-in people with airlines picked: "On Delta: $722" when the cheapest flight isn't on them
   note?: string | null;
+  // Same people: the best fare on their airlines, null when none of them fly it
+  on_your_airlines?: { price: number; depart: string; return: string; airlines: string[]; typical?: number | null;
+    pct_off?: number | null; sale?: boolean; stops?: number | null } | null;
 };
+export type Deals = { checked_at: string; your_airlines?: string[]; fares: Fare[] };
 export type RouteDetail = {
   best: Fare; dates: { depart: string; return: string; price: number }[]; history: [string, number][];
   advice: { tone: string; call: string; why: string };
@@ -77,7 +81,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T,>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  deals: (from?: string) => call<{ checked_at: string; fares: Fare[] }>(`deals${from ? `?from=${from}` : ""}`),
+  deals: (from?: string) => call<Deals>(`deals${from ? `?from=${from}` : ""}`),
   route: (pair: string) => call<RouteDetail>(`route/${pair}`),
   calendar: (from: string, m: string) => call<{ days: { depart_date: string; price: number }[] }>(`calendar?from=${from}&m=${m}`),
   day: (from: string, day: string) => call<{ places: { destination: string; city: string; return_date: string; price: number; typical: number | null; airline: string | null }[] }>(`calendar/day?from=${from}&day=${day}`),
