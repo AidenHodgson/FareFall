@@ -27,24 +27,46 @@ export function chatPage(env, me) {
       <div class="card"><b>Sign in to use it</b><p class="muted small" style="margin:6px 0 12px">It's free. Signing in lets it change your routes when you ask.</p>
       <a class="btn" href="/signin">Sign in</a> <a class="btn ghost" href="/start">Sign up free</a></div>`, { me, active: "chat" });
   }
+  // Full-screen chat. The home page's Ask bar sends people here with ?q=, which is asked right away.
+  // The conversation lasts for the browser tab (sessionStorage) until "New chat".
   const body = `
-    <h1>Ask Seatdip</h1>
-    <p class="lede">Ask in plain English. It only quotes prices Seatdip has actually checked.</p>
-    <div id="log" class="chatlog">
-      <div class="msg bot">Hi ${esc(me.name)}. Try "where can I go from Atlanta in March under $500?", "is $640 to Rome good?" or "add Lisbon and Porto, 5 to 8 nights."</div>
-    </div>
-    <form id="ask" class="chatbox"><input id="q" autocomplete="off" placeholder="Ask about a trip..." maxlength="500" required><button>Send</button></form>
-    <p class="muted small">Runs on Claude. It can make mistakes, so check fares on Google Flights before you book.</p>
-    <script>
-    (function(){var hist=[],log=document.getElementById("log"),f=document.getElementById("ask"),q=document.getElementById("q");
-    function add(t,c){var d=document.createElement("div");d.className="msg "+c;d.textContent=t;log.appendChild(d);d.scrollIntoView({block:"end"});return d}
-    f.onsubmit=function(e){e.preventDefault();var t=q.value.trim();if(!t)return;q.value="";add(t,"me");hist.push({role:"user",content:t});
-      var w=add("Looking...","bot wait");fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:hist.slice(-12)})})
-      .then(function(r){return r.json()}).then(function(j){w.remove();var a=j.reply||j.error||"Something went wrong.";add(a,"bot");hist.push({role:"assistant",content:a})})
-      .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();
-    </script>`;
-  return page("Ask Seatdip", body, { me, active: "chat" });
+  <div class="chatpage">
+    <section class="glass chatpanel">
+      <div class="row between nowrap"><div class="row nowrap" style="gap:10px"><span class="orb"></span><h1 style="margin:0">Ask Seatdip</h1></div>
+        <a id="clear" class="btn ghost small" href="/chat" style="display:none">New chat</a></div>
+      <div class="small muted">Ask in plain English. It only quotes prices Seatdip has checked, and it can add routes for you.</div>
+      <div id="log" class="chatlog">
+        <div class="msg bot">Hi ${esc(me.name)}. Where are you thinking of going?</div>
+        <div id="starters" class="row" style="gap:8px">${STARTERS.map((s) => `<a class="pill" href="/chat?q=${encodeURIComponent(s)}" data-q="${esc(s)}">${esc(s)}</a>`).join("")}</div>
+      </div>
+      <form id="ask" class="askrow" action="/chat" method="get"><input id="q" name="q" autocomplete="off" placeholder="Try: somewhere warm in March under $500" maxlength="500" required><button>Ask</button></form>
+      <div class="small muted" style="text-align:center">Runs on Claude. It can make mistakes, so check fares on Google Flights before you book.</div>
+    </section>
+  </div>
+  <script>(function(){
+    var K="sd-chat",log=document.getElementById("log"),f=document.getElementById("ask"),q=document.getElementById("q"),st=document.getElementById("starters"),clr=document.getElementById("clear"),hist=[],busy=false;
+    function save(){try{sessionStorage.setItem(K,JSON.stringify(hist))}catch(e){}}
+    function add(t,c){var d=document.createElement("div");d.className="msg "+c;d.textContent=t;log.appendChild(d);return d}
+    function started(){if(st){st.remove();st=null}clr.style.display=""}
+    function ask(t){t=(t||"").trim();if(!t||busy)return;busy=true;started();
+      var m=add(t,"me");hist.push({role:"user",content:t});save();var w=add("Looking...","bot wait");w.scrollIntoView({block:"nearest"});
+      fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:hist.slice(-12)})})
+      .then(function(r){return r.json()}).then(function(j){return j.reply||j.error||"Something went wrong."},function(){return "Couldn't reach Seatdip. Try again."})
+      .then(function(a){w.remove();add(a,"bot");hist.push({role:"assistant",content:a});save();busy=false;m.scrollIntoView({block:"start",behavior:"smooth"})})}
+    try{hist=JSON.parse(sessionStorage.getItem(K)||"[]")||[]}catch(e){hist=[]}
+    while(hist.length&&hist[hist.length-1].role!=="assistant")hist.pop();
+    if(hist.length){started();hist.forEach(function(m){add(m.content,m.role==="user"?"me":"bot")})}
+    clr.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}};
+    f.onsubmit=function(e){e.preventDefault();var t=q.value;q.value="";ask(t);q.focus()};
+    log.addEventListener("click",function(e){var a=e.target.closest("a[data-q]");if(a){e.preventDefault();ask(a.getAttribute("data-q"))}});
+    var p=new URLSearchParams(location.search).get("q");
+    if(p){history.replaceState(null,"",location.pathname);ask(p)}else if(hist.length){log.lastChild.scrollIntoView({block:"end"})}
+    if(matchMedia("(min-width:901px)").matches)q.focus();
+  })();</script>`;
+  return page("Ask Seatdip", body, { me, active: "chat", wide: true, fit: true });
 }
+
+const STARTERS = ["Somewhere warm in March under $500?", "Is $640 to Rome a good price?", "Cheapest weekend trip next month?"];
 
 const TOOLS = [
   { name: "search_fares", description: "Cheapest real round-trip fares Seatdip checked in the last 2 days. Filter by origin airport, destination, region, max price and departure month. Returns up to 15, cheapest first.",

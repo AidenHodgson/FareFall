@@ -174,14 +174,7 @@ export async function accountHome(env, user, base, msg) {
     </aside>
   ${chatOn() ? `<section class="glass chatbar hg-chat">
     <div class="row between"><div class="row nowrap" style="gap:8px"><span class="orb"></span><b>Ask Seatdip</b></div><span class="small muted">It only quotes prices Seatdip has checked.</span></div>
-    <div id="log" class="chatlog"></div>
-    <form id="ask" class="askrow"><input id="q" autocomplete="off" placeholder="Try: somewhere warm in March under $500" maxlength="500" required><button>Ask</button></form>
-    <script>(function(){var hist=[],log=document.getElementById("log"),f=document.getElementById("ask"),q=document.getElementById("q");
-    function add(t,c){var d=document.createElement("div");d.className="msg "+c;d.textContent=t;log.appendChild(d);return d}
-    f.onsubmit=function(e){e.preventDefault();var t=q.value.trim();if(!t)return;q.value="";add(t,"me");hist.push({role:"user",content:t});
-      var w=add("Looking...","bot wait");fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:hist.slice(-12)})})
-      .then(function(r){return r.json()}).then(function(j){w.remove();var a=j.reply||j.error||"Something went wrong.";add(a,"bot");hist.push({role:"assistant",content:a})})
-      .catch(function(){w.remove();add("Couldn't reach Seatdip. Try again.","bot")})}})();</script>
+    <form class="askrow" action="/chat" method="get"><input name="q" autocomplete="off" placeholder="Try: somewhere warm in March under $500" maxlength="500" required><button>Ask</button></form>
   </section>` : ""}
   </div>
   <script>(function(){

@@ -449,6 +449,12 @@ a.cd:hover{border-color:var(--muted)}
 .chatlog{display:flex;flex-direction:column;gap:8px;margin:10px 0}.msg{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;font-size:15px}
 .msg.me{align-self:flex-end;background:var(--btn);color:var(--btn-ink)}.msg.bot{align-self:flex-start;background:rgba(255,255,255,.08);border:1px solid var(--line)}.msg.wait{opacity:.6}
 .chatbox{display:flex;gap:8px;position:sticky;bottom:8px}.chatbox input{flex:1}
+.chatpanel{border-radius:26px;padding:22px 24px;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 140px)}
+.chatpanel .chatlog{flex:1 0 auto;margin:8px 0;padding-right:4px}.chatpanel .msg{max-width:min(85%,760px);font-size:16px;line-height:1.5}
+.chatpanel .askrow{position:sticky;bottom:12px;background:rgba(18,26,34,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+@media (min-width:1101px) and (min-height:560px){.app.fit .chatpage{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  .app.fit .chatpanel{flex:1 1 0;min-height:0}.app.fit .chatpanel .chatlog{flex:1 1 0;min-height:0;overflow-y:auto}}
+@media (max-width:1100px){.chatpanel .msg{scroll-margin-top:84px}}
 .codebox{font-size:28px;letter-spacing:.3em;text-align:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{display:inline-flex;cursor:pointer}.chip input{position:absolute;opacity:0;pointer-events:none}
 .chip span{padding:9px 14px;border:1px solid rgba(255,255,255,.14);border-radius:999px;background:rgba(255,255,255,.05);font-weight:600;font-size:15px;user-select:none}
