@@ -36,7 +36,9 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
   purpose: the connector, older app builds and old links use it.
 - Database: Cloudflare D1 `flight-watch`, id `7fd78c7f-f1f6-4cf9-b942-0403e3873dc8`, binding `DB`.
 - KV `OAUTH_KV` holds connector sign-ins.
-- App bundle id `com.aidenhodgson.seatdip`, EAS profiles in `app/eas.json`, installed via TestFlight.
+- App bundle id `com.aidenhodgson.seatdip`, EAS profiles and update channels (development, preview,
+  production) in `app/eas.json`, installed via TestFlight. `expo-updates` is in the app so JavaScript
+  changes can ship over the air (see "Ship a change").
 - Connector: `https://seatdip.com/mcp` (the workers.dev `/mcp` keeps working for old connections), email-code sign-in.
 - Email goes out through Aiden's Gmail over SMTP (Worker for sign-in codes, Actions for alerts), with
   `Reply-To: alerts@seatdip.com`. Cloudflare Email Routing forwards alerts@seatdip.com to aidentjhodgson@gmail.com.
@@ -63,7 +65,14 @@ person's airline pick only adds a second line ("On Delta: $722", `mineNote`).
 2. Commit as Aiden: `git -c user.name="Aiden Hodgson" -c user.email="278244428+AidenHodgson@users.noreply.github.com" commit -m "..."`. Short subject, plain-English body.
 3. `git push origin main`. Anything under `web/` deploys itself through `deploy-web.yml`.
 4. Verify live: wait about a minute, `curl` the changed pages on https://seatdip.com, screenshot the main ones, and check the deploy run (below). A change isn't done until it's confirmed live.
-5. App code only reaches the phone with a new EAS build (Aiden runs it). Icon and native config changes always need a build, not an update.
+5. App code reaches phones one of two ways:
+   - **EAS Update (over the air)** for JavaScript-only changes (screens, text, logic): run the
+     `app-update.yml` Action (`env -u GH_TOKEN gh workflow run app-update.yml -R AidenHodgson/SeatDip -f message="..."`).
+     Phones download it in the background and switch to it on the next full app restart. Needs `EXPO_TOKEN`.
+   - **A new EAS build** (Aiden runs it on his PC) for anything native: a new native library, a permission,
+     the icon, or native settings in `app.json`. Before that build, raise `version` in `app/app.json`
+     (runtimeVersion follows the app version), so older builds never receive code they can't run.
+   `react-native-maps` is already in the build, so map screens can ship over the air.
 
 ### Change the database
 
@@ -110,7 +119,8 @@ the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
   `ANTHROPIC_API_KEY` (turns on Ask Seatdip chat), `TRAVELPAYOUTS_TOKEN` (whole-trip cost; optional).
   `keep_vars = true` keeps dashboard variables across deploys.
 - GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`,
-  optional `OJP_FARE_API_KEY` (SBB fares for the ground pricer, free from opentransportdata.swiss).
+  optional `OJP_FARE_API_KEY` (SBB fares for the ground pricer, free from opentransportdata.swiss),
+  `EXPO_TOKEN` (lets `app-update.yml` publish over-the-air app updates; expo.dev > Access tokens).
 - Local deploys need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
 ## Gotchas

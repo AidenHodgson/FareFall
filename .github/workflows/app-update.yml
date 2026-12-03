@@ -1,0 +1,44 @@
+name: App update (over the air)
+
+# Sends new app code (screens, text, logic) straight to installed iPhone builds through EAS Update,
+# no new build or TestFlight wait. Run it by hand from the Actions tab or with
+#   gh workflow run app-update.yml -f message="What changed"
+# Only JavaScript changes can go this way. A new native library, permission, icon or app.json native
+# setting needs a new EAS build, and the app "version" in app.json must go up first so old builds
+# never receive code they can't run (runtimeVersion follows the app version).
+#
+# Needs the GitHub secret EXPO_TOKEN (expo.dev > Account settings > Access tokens).
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "What changed (shows in the EAS dashboard)"
+        required: true
+      channel:
+        description: "Which builds get it"
+        type: choice
+        options: [production, preview]
+        default: production
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Publish update
+        env:
+          MESSAGE: ${{ inputs.message }}
+          CHANNEL: ${{ inputs.channel }}
+        run: eas update --channel "$CHANNEL" --platform ios --message "$MESSAGE" --non-interactive

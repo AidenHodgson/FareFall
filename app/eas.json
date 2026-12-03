@@ -1,9 +1,9 @@
 {
   "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
   "build": {
-    "development": { "distribution": "internal" },
-    "preview": { "distribution": "internal" },
-    "production": { "autoIncrement": true }
+    "development": { "distribution": "internal", "channel": "development" },
+    "preview": { "distribution": "internal", "channel": "preview" },
+    "production": { "autoIncrement": true, "channel": "production" }
   },
   "submit": { "production": {} }
 }
