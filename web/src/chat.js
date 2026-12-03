@@ -4,7 +4,8 @@
 // every number comes from a tool that reads Seatdip's database.
 //
 // Spending cap: CHAT_MONTHLY_CAP_USD (default 5) across everyone, plus CHAT_DAILY_PER_USER
-// messages (default 40). Prices per million tokens: CHAT_IN_PER_M / CHAT_OUT_PER_M.
+// messages (default 40). Prices per million tokens: CHAT_IN_PER_M / CHAT_OUT_PER_M (defaults are
+// Haiku 5.5: $0.10 in, $0.50 out for prompts under 100K tokens; ours are far smaller).
 import { latestRows, bestPerRoute } from "./board.js";
 import { AIRLINE_CODES, CITY, DEFAULT_ORIGIN, MAX_ROUTES, REGIONS, airlineName, regionOf } from "./data.js";
 import { SCHOOLS, breaksFor } from "./schools.js";
@@ -169,7 +170,7 @@ export async function chatApi(request, env, me) {
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Ask something" }, 400);
   while (messages[0]?.role !== "user") messages.shift();
 
-  const inPer = num(env.CHAT_IN_PER_M, 1), outPer = num(env.CHAT_OUT_PER_M, 5);
+  const inPer = num(env.CHAT_IN_PER_M, 0.1), outPer = num(env.CHAT_OUT_PER_M, 0.5);
   let inTok = 0, outTok = 0, reply = "";
   for (let round = 0; round < 5; round++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
