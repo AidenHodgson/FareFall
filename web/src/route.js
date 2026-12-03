@@ -11,15 +11,22 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   const cabin = "ECONOMY";
   const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
   const last = await env.DB.prepare(
-    "SELECT MAX(checked_at) AS t FROM prices WHERE origin = ? AND destination = ? AND cabin = ?"
+    `SELECT checked_at AS t, CAST(julianday(return_date) - julianday(depart_date) AS INTEGER) AS nights FROM prices
+     WHERE origin = ? AND destination = ? AND cabin = ? ORDER BY checked_at DESC LIMIT 1`
   ).bind(origin, dest, cabin).first();
   if (!last?.t) {
     return page("Route not found", `<h1>No fares yet</h1><p class="lede">Seatdip isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
   const { results: rows } = await env.DB.prepare(
-    `SELECT * FROM prices WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-20 minutes')
-     ORDER BY depart_date`
-  ).bind(origin, dest, cabin, last.t).all();
+    // Newest saved fare for each departure date. The checker skips re-saving a fare that hasn't
+    // changed (D1 write limit), so the latest check alone no longer holds every date.
+    `SELECT p.* FROM prices p JOIN (
+       SELECT MAX(id) AS id FROM prices INDEXED BY idx_prices_route
+       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-24 hours')
+         AND CAST(julianday(return_date) - julianday(depart_date) AS INTEGER) = ?
+       GROUP BY depart_date) l ON p.id = l.id
+     ORDER BY p.depart_date`
+  ).bind(origin, dest, cabin, last.t, last.nights).all();
   const trendRow = await env.DB.prepare(
     "SELECT * FROM route_trends WHERE origin = ? AND destination = ? AND cabin = ?"
   ).bind(origin, dest, cabin).first();
