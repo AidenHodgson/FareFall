@@ -44,8 +44,22 @@
       "typedRoutes": true
     },
     "extra": {
-      "apiBase": "https://seatdip.com"
+      "apiBase": "https://seatdip.com",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2955ef5f-b05d-4cca-8bc5-2889a41542c2"
+      }
     },
-    "backgroundColor": "#0b1218"
+    "backgroundColor": "#0b1218",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2955ef5f-b05d-4cca-8bc5-2889a41542c2"
+    }
   }
 }
