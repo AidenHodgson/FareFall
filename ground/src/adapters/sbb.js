@@ -11,6 +11,7 @@ import {makeOffer} from '../offer.js';
 
 export const name = 'sbb';
 export const label = 'SBB';
+export const covers = ['CH', 'LI'];
 const BOOK_URL = 'https://www.sbb.ch/en';
 const REQUESTOR = 'seatdip_prod';
 

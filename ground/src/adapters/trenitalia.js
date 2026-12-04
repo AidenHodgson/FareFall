@@ -6,6 +6,7 @@ import {makeOffer} from '../offer.js';
 
 export const name = 'trenitalia';
 export const label = 'Trenitalia';
+export const covers = ['IT'];
 const BASE = 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website';
 const BOOK_URL = 'https://www.trenitalia.com/en.html';
 const HEADERS = {

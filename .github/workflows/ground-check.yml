@@ -14,7 +14,7 @@ on:
         required: false
         default: ''
       only:
-        description: Operators to try, comma separated (db, trenitalia, sbb). Blank means all
+        description: Operators to try, comma separated (db, trenitalia, sbb, oebb). Blank means all
         required: false
         default: ''
       raw:

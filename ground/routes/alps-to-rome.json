@@ -4,38 +4,98 @@
   "note": "Aiden's July 2026 trip. Vaduz has no train station, so that leg ends with a bus.",
   "legs": [
     {
-      "from": {"city": "Milan", "name": "Milano Centrale"},
-      "to": {"city": "Bolzano", "name": "Bolzano", "db": "Bolzano/Bozen"},
+      "from": {
+        "city": "Milan",
+        "name": "Milano Centrale",
+        "country": "IT"
+      },
+      "to": {
+        "city": "Bolzano",
+        "name": "Bolzano",
+        "db": "Bolzano/Bozen",
+        "country": "IT",
+        "sbb": "Bozen"
+      },
       "dayOffset": 0
     },
     {
-      "from": {"city": "Bolzano", "name": "Bolzano", "db": "Bolzano/Bozen"},
-      "to": {"city": "Innsbruck", "name": "Innsbruck Hbf"},
+      "from": {
+        "city": "Bolzano",
+        "name": "Bolzano",
+        "db": "Bolzano/Bozen",
+        "country": "IT",
+        "sbb": "Bozen"
+      },
+      "to": {
+        "city": "Innsbruck",
+        "name": "Innsbruck Hbf",
+        "country": "AT"
+      },
       "dayOffset": 1
     },
     {
-      "from": {"city": "Innsbruck", "name": "Innsbruck Hbf"},
-      "to": {"city": "Garmisch", "name": "Garmisch-Partenkirchen"},
+      "from": {
+        "city": "Innsbruck",
+        "name": "Innsbruck Hbf",
+        "country": "AT"
+      },
+      "to": {
+        "city": "Garmisch",
+        "name": "Garmisch-Partenkirchen",
+        "country": "DE"
+      },
       "dayOffset": 2
     },
     {
-      "from": {"city": "Garmisch", "name": "Garmisch-Partenkirchen"},
-      "to": {"city": "Vaduz", "name": "Vaduz"},
+      "from": {
+        "city": "Garmisch",
+        "name": "Garmisch-Partenkirchen",
+        "country": "DE"
+      },
+      "to": {
+        "city": "Vaduz",
+        "name": "Vaduz",
+        "country": "LI"
+      },
       "dayOffset": 3
     },
     {
-      "from": {"city": "Vaduz", "name": "Vaduz"},
-      "to": {"city": "Lucerne", "name": "Luzern"},
+      "from": {
+        "city": "Vaduz",
+        "name": "Vaduz",
+        "country": "LI"
+      },
+      "to": {
+        "city": "Lucerne",
+        "name": "Luzern",
+        "country": "CH"
+      },
       "dayOffset": 4
     },
     {
-      "from": {"city": "Lucerne", "name": "Luzern"},
-      "to": {"city": "Como", "name": "Como San Giovanni"},
+      "from": {
+        "city": "Lucerne",
+        "name": "Luzern",
+        "country": "CH"
+      },
+      "to": {
+        "city": "Como",
+        "name": "Como San Giovanni",
+        "country": "IT"
+      },
       "dayOffset": 5
     },
     {
-      "from": {"city": "Como", "name": "Como San Giovanni"},
-      "to": {"city": "Rome", "name": "Roma Termini"},
+      "from": {
+        "city": "Como",
+        "name": "Como San Giovanni",
+        "country": "IT"
+      },
+      "to": {
+        "city": "Rome",
+        "name": "Roma Termini",
+        "country": "IT"
+      },
       "dayOffset": 6
     }
   ]

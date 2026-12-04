@@ -5,7 +5,8 @@ import {makeOffer, bestOffer, normCurrency} from '../src/offer.js';
 import {journeyToOffer} from '../src/adapters/db.js';
 import {solutionToOffer, solutionsBody} from '../src/adapters/trenitalia.js';
 import {tagText, firstTripBlock, parseFare, parseStops, pickStop} from '../src/adapters/sbb.js';
-import {pickAdapters, priceLeg} from '../src/pricer.js';
+import {pickAdapters, priceLeg, servesLeg} from '../src/pricer.js';
+import {pickStation, connectionToOffer, trainName, isRefusal} from '../src/adapters/oebb.js';
 import {cell, buildMarkdown, money} from '../src/report.js';
 
 const leg = {from: {city: 'Milan', name: 'Milano Centrale'}, to: {city: 'Rome', name: 'Roma Termini'}};
@@ -131,4 +132,34 @@ test('report cells and markdown', () => {
 	});
 	assert.match(md, /\| Milan → Rome \| 12 Jan \| €45\.00 \(3\) \| €45\.00 Deutsche Bahn \|/);
 	assert.match(md, /Deutsche Bahn 1\/1/);
+});
+
+test('ÖBB pieces', () => {
+	const list = [{number: 1, name: 'Innsbruck Hbf Busbahnhof'}, {number: 8101187, name: 'Innsbruck Hbf'}, {number: 3, name: 'Innsbruck Messe'}];
+	assert.equal(pickStation(list, 'Innsbruck Hbf').number, 8101187);
+	assert.equal(trainName({category: {shortName: {de: 'RJX', en: 'RJX'}, number: '163'}}), 'RJX 163');
+	assert.equal(trainName({category: {name: 'Walk'}}), null);
+	const conn = {id: 'c1', sections: [
+		{from: {departure: '2027-01-14T07:28:00.000'}, to: {arrival: '2027-01-14T08:30:00.000'}, category: {shortName: 'REX', number: '5404'}},
+		{from: {departure: '2027-01-14T08:40:00.000'}, to: {arrival: '2027-01-14T09:15:00.000'}, category: {shortName: 'RB', number: '5425'}},
+	]};
+	const o = connectionToOffer(conn, {connectionId: 'c1', price: 19.9, availabilityState: 'available'}, 'now');
+	assert.equal(o.price, 19.9);
+	assert.equal(o.changes, 1);
+	assert.equal(o.durationMin, 107);
+	assert.equal(connectionToOffer(conn, {price: 19.9, availabilityState: 'soldOut'}, 'now').price, null);
+	assert.equal(connectionToOffer(conn, undefined, 'now').price, null);
+	assert.equal(isRefusal(403), true);
+	assert.equal(isRefusal(404), false);
+});
+
+test('operators are only asked about legs in countries they sell', () => {
+	const [trenitalia, sbb, oebb] = pickAdapters('trenitalia,sbb,oebb');
+	const milanBolzano = {from: {country: 'IT'}, to: {country: 'IT'}};
+	const vaduzLucerne = {from: {country: 'LI'}, to: {country: 'CH'}};
+	assert.equal(servesLeg(trenitalia, milanBolzano), true);
+	assert.equal(servesLeg(sbb, milanBolzano), false);
+	assert.equal(servesLeg(sbb, vaduzLucerne), true);
+	assert.equal(servesLeg(oebb, vaduzLucerne), true);
+	assert.equal(servesLeg(sbb, {from: {}, to: {}}), true);
 });

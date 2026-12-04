@@ -59,13 +59,13 @@ export function buildMarkdown(run) {
 	for (const p of run.legs) {
 		const cells = ops.map((o) => {
 			const r = p.results.find((x) => x.operator === o.name);
-			return r ? cell(r) : '';
+			return r ? cell(r) : 'n/a';
 		});
 		const best = p.best ? `${money(p.best.price, p.best.currency)} ${ops.find((o) => o.name === p.best.operator)?.label ?? p.best.operator}` : 'none';
 		lines.push(`| ${legName(p.leg)} | ${shortDate(p.date)} | ${cells.join(' | ')} | ${best} |`);
 	}
 	lines.push('');
-	lines.push('Numbers in brackets are how many priced trains came back. * means that price only covers part of the trip or cannot be bought as one ticket, so it never counts as cheapest.');
+	lines.push('n/a means that operator does not sell either end of the leg, so it was not asked. Numbers in brackets are how many priced trains came back. * means that price only covers part of the trip or cannot be bought as one ticket, so it never counts as cheapest.');
 	lines.push('');
 
 	const okCount = ops.map((o) => ({

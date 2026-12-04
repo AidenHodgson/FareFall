@@ -10,6 +10,7 @@ import {makeOffer} from '../offer.js';
 
 export const name = 'db';
 export const label = 'Deutsche Bahn';
+export const covers = ['DE', 'AT'];
 const BOOK_URL = 'https://int.bahn.de/en';
 
 // At most one DB request every 1.5 seconds (their limit is 60 a minute).

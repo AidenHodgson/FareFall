@@ -5,10 +5,19 @@
 import * as db from './adapters/db.js';
 import * as trenitalia from './adapters/trenitalia.js';
 import * as sbb from './adapters/sbb.js';
+import * as oebb from './adapters/oebb.js';
 import {bestOffer} from './offer.js';
 import {describeError, sleep} from './util.js';
 
-export const ADAPTERS = {db, trenitalia, sbb};
+export const ADAPTERS = {db, trenitalia, sbb, oebb};
+
+// Only ask an operator about legs that start or end in a country it sells.
+export function servesLeg(adapter, leg) {
+	if (!adapter.covers) return true;
+	const ends = [leg.from.country, leg.to.country].filter(Boolean);
+	if (!ends.length) return true;
+	return ends.some((c) => adapter.covers.includes(c));
+}
 
 export function pickAdapters(only) {
 	const wanted = String(only ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -21,6 +30,7 @@ export function pickAdapters(only) {
 export async function priceLeg(leg, {date, adapters = Object.values(ADAPTERS), pauseMs = 1500} = {}) {
 	const results = [];
 	for (const adapter of adapters) {
+		if (!servesLeg(adapter, leg)) continue;
 		const started = Date.now();
 		let r;
 		try {
