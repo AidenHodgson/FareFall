@@ -54,7 +54,7 @@ export async function homeData(env, user) {
   const [{ results: weekends }, { results: rows }] = await Promise.all([
     env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price, typical FROM weekend_prices
       WHERE origin = ? AND checked_at >= datetime('now', '-3 days') AND depart_date >= ? GROUP BY destination, depart_date ORDER BY price LIMIT 5`).bind(home, today).all(),
-    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM price_rows_origin WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
+    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM price_rows_latest WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
       AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today)),
   ]);
   const mine = new Set(active.map((w) => w.destination));
@@ -93,7 +93,7 @@ export async function accountHome(env, user, base, msg) {
   const [{ results: weekends }, { results: rows }] = await Promise.all([
     env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price, typical FROM weekend_prices
       WHERE origin = ? AND checked_at >= datetime('now', '-3 days') AND depart_date >= ? GROUP BY destination, depart_date ORDER BY price LIMIT 5`).bind(home, today).all(),
-    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM price_rows_origin WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
+    cachedAll(`home-days:${home}:${today}`, 900, env.DB.prepare(`SELECT destination, depart_date, MIN(price) AS price FROM price_rows_latest WHERE origin = ? AND checked_at >= datetime('now', '-2 days')
       AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today)),
   ]);
   const mine = new Set(active.map((w) => w.destination));

@@ -146,6 +146,11 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   shares it). Going over blocks every read until midnight UTC; it happened Dec 1, 2026. The board
   (`latestRows`) is cached in KV `CACHE_KV`; other heavy page queries go through `cachedAll` in
   `web/src/cache.js`. Check a new query's cost with the D1 tool's `meta.rows_read`.
+- **Today's prices come from `price_rows_latest`** (only the newest full check of each route and trip length,
+  `checks.latest = 1`, migrations/0006). Reading every check from the last 2 or 3 days with `price_rows_origin`
+  read about 27,000 rows per query from ATL and used up the 5 million daily reads by 8am ET on Dec 4, 2026.
+  Keep `price_rows_origin`/`_dest`/`_route` for history (trends, month lows). Run the `d1-usage.yml` Action to see
+  which queries read and write the most.
 - **D1's free plan also allows 100,000 rows written a day for the account** (shared with Basecamp). Each
   index adds a written row. Writes were blocked Dec 3, 2026 at 3:51pm ET, so since Dec 4 fares are saved
   **one row per route check** in `checks` (`fares` is a JSON list of `[depart_date, return_date, price,

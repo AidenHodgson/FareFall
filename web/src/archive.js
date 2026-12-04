@@ -59,7 +59,7 @@ export async function anywherePage(env, url, me) {
   const region = url.searchParams.get("region") || "any";
   const when = url.searchParams.get("when") || "";  // YYYY-MM or ""
   const { results } = await cachedAll(`anywhere:${origin}:${max}:${when}`, 900, env.DB.prepare(
-    `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM price_rows_origin
+    `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM price_rows_latest
      WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-2 days') AND depart_date >= date('now') AND price <= ?
        ${when ? "AND substr(depart_date, 1, 7) = ?" : ""}
      GROUP BY destination ORDER BY price`).bind(...[origin, max, when].filter((x) => x !== "")));
@@ -104,7 +104,7 @@ export async function trendsPage(env, url, me) {
         MIN(CASE WHEN checked_at >= datetime('now', '-3 days') THEN price END) AS now_low,
         MIN(CASE WHEN checked_at < datetime('now', '-3 days') AND checked_at >= datetime('now', '-14 days') THEN price END) AS was_low
       FROM price_rows_origin WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-14 days') GROUP BY destination`).bind(origin)),
-    cachedAll(`trends-cheap:${origin}`, 900, env.DB.prepare(`SELECT destination, MIN(price) AS low, typical FROM price_rows_origin WHERE origin = ? AND cabin = 'ECONOMY'
+    cachedAll(`trends-cheap:${origin}`, 900, env.DB.prepare(`SELECT destination, MIN(price) AS low, typical FROM price_rows_latest WHERE origin = ? AND cabin = 'ECONOMY'
       AND checked_at >= datetime('now', '-2 days') GROUP BY destination ORDER BY (typical - MIN(price)) * 1.0 / typical DESC LIMIT 6`).bind(origin)),
   ]);
   const regionMonths = {};

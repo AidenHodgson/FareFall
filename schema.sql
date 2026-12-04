@@ -231,6 +231,8 @@ CREATE INDEX IF NOT EXISTS idx_finder_jobs ON finder_jobs(done, search_id);
 --   price_rows_origin  origin + checked_at window
 --   price_rows_dest    destination + checked_at window
 --   price_rows_recent  checked_at window only
+--   price_rows_latest  origin + checked_at window, newest full check per route and trip length only
+--                      (use this for "today's prices"; it reads about a tenth of the rows)
 --   price_rows         let SQLite choose
 -- `id` is check id * 1000 + position in the list, so a later check always has a higher id.
 
@@ -241,7 +243,9 @@ CREATE TABLE IF NOT EXISTS checks (
   cabin TEXT NOT NULL,
   checked_at TEXT NOT NULL DEFAULT (datetime('now')),
   low INTEGER,                     -- cheapest fare in this check
-  fares TEXT NOT NULL              -- JSON: [[depart_date, return_date, price, typical, range_low, range_high, airline, stops, {"DL": 980}], ...]
+  fares TEXT NOT NULL,             -- JSON: [[depart_date, return_date, price, typical, range_low, range_high, airline, stops, {"DL": 980}], ...]
+  nights INTEGER,                  -- trip length of this check
+  latest INTEGER NOT NULL DEFAULT 0 -- 1 on the newest full check of each route + cabin + nights (migrations/0006)
 );
 CREATE INDEX IF NOT EXISTS idx_checks_route ON checks(origin, destination, cabin, checked_at);
 CREATE INDEX IF NOT EXISTS idx_checks_origin ON checks(origin, checked_at);
@@ -287,3 +291,14 @@ SELECT c.id * 1000 + f.key AS id, c.id AS check_id, c.origin, c.destination, c.c
        f.value ->> 3 AS typical, f.value ->> 4 AS range_low, f.value ->> 5 AS range_high,
        f.value ->> 6 AS airline, f.value ->> 7 AS stops, f.value ->> 8 AS airline_prices
 FROM checks c INDEXED BY idx_checks_checked, json_each(c.fares) f;
+
+CREATE INDEX IF NOT EXISTS idx_checks_latest ON checks(origin, checked_at) WHERE latest = 1;
+
+DROP VIEW IF EXISTS price_rows_latest;
+CREATE VIEW price_rows_latest AS
+SELECT c.id * 1000 + f.key AS id, c.id AS check_id, c.origin, c.destination, c.cabin, c.checked_at,
+       f.value ->> 0 AS depart_date, f.value ->> 1 AS return_date, f.value ->> 2 AS price,
+       f.value ->> 3 AS typical, f.value ->> 4 AS range_low, f.value ->> 5 AS range_high,
+       f.value ->> 6 AS airline, f.value ->> 7 AS stops, f.value ->> 8 AS airline_prices
+FROM checks c INDEXED BY idx_checks_latest, json_each(c.fares) f
+WHERE c.latest = 1;

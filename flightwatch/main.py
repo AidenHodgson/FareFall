@@ -358,7 +358,7 @@ def run(test=False, dry_run=False):
                                      opts[0]["stops"] if opts else None, per_airline))
         # The whole check is one row (about 5 rows written with its indexes, whatever the number of
         # dates). D1's free plan allows 100,000 rows written a day for the account; see checks.py.
-        checks.save(db, origin, dest, cabin, fares)
+        checks.save(db, origin, dest, cabin, fares, full=True)
         save_trend(db, origin, dest, cabin, results)
         try:
             extras.log_deals(db, origin, dest, cabin, results)

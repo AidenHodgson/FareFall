@@ -401,3 +401,31 @@ def test_writes_today_reads_float_text():
     db.rows_written = 30
     main.record_writes(db)
     assert main.writes_today(db) == 2850
+
+
+def test_latest_check_per_route_and_trip_length():
+    from flightwatch import checks
+    db = FakeD1()
+    f = lambda dep, ret, p: checks.fare(dep, ret, p)
+    checks.save(db, "ATL", "LIS", "ECONOMY", [f("2027-01-05", "2027-01-13", 600), f("2027-01-15", "2027-01-23", 650)], full=True)
+    checks.save(db, "ATL", "LIS", "ECONOMY", [f("2027-01-05", "2027-01-15", 610)], full=True)   # 10 nights
+    checks.save(db, "ATL", "LIS", "ECONOMY", [f("2027-01-05", "2027-01-13", 590), f("2027-01-15", "2027-01-23", 640)], full=True)
+    checks.save(db, "ATL", "LIS", "ECONOMY", [f("2027-02-01", "2027-02-09", 500)])               # one-off confirm
+    rows = db.query("SELECT nights, latest, low FROM checks ORDER BY id")
+    assert [(r["nights"], r["latest"]) for r in rows] == [(8, 0), (10, 1), (8, 1), (8, 0)]
+    cur = db.query("SELECT depart_date, return_date, price FROM price_rows_latest WHERE origin = 'ATL' "
+                   "AND checked_at >= datetime('now', '-3 days') ORDER BY price")
+    assert [r["price"] for r in cur] == [590, 610, 640]
+
+
+def test_migration_0006_on_old_schema():
+    import subprocess
+    old = subprocess.run(["git", "show", "HEAD:schema.sql"], capture_output=True, text=True, check=True).stdout
+    c = sqlite3.connect(":memory:")
+    c.executescript(old)
+    for i, (dest, ret, n) in enumerate([("LIS", "2027-01-13", 3), ("LIS", "2027-01-13", 3), ("LIS", "2027-01-15", 3), ("FCO", "2027-01-13", 1)]):
+        fares = ",".join(f'["2027-01-05","{ret}",{600 + i * 10 + k},null,null,null,null,null,null]' for k in range(n))
+        c.execute("INSERT INTO checks (origin, destination, cabin, low, fares) VALUES ('ATL', ?, 'ECONOMY', 600, ?)", [dest, f"[{fares}]"])
+    c.executescript(Path(__file__).parent.parent.joinpath("migrations/0006_latest_checks.sql").read_text())
+    assert c.execute("SELECT group_concat(id || ':' || nights || ':' || latest) FROM checks").fetchone()[0] == "1:8:0,2:8:1,3:10:1,4:8:0"
+    assert c.execute("SELECT COUNT(*) FROM price_rows_latest WHERE origin = 'ATL' AND checked_at >= datetime('now', '-1 day')").fetchone()[0] == 6

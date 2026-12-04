@@ -10,6 +10,7 @@ see one row per fare through the price_rows views (see migrations/0005_checks.sq
 checker reads check rows and unpacks them here: one row read per check, not per fare.
 """
 import json
+from datetime import date
 
 FIELDS = ("depart_date", "return_date", "price", "typical", "range_low", "range_high",
           "airline", "stops", "airline_prices")
@@ -22,14 +23,33 @@ def fare(depart, ret, price, typical=None, range_low=None, range_high=None,
             airline_prices or None]
 
 
-def save(db, origin, destination, cabin, fares):
-    """Save one route check. Does nothing when the check found no fares."""
+def _nights(f):
+    try:
+        return (date.fromisoformat(f[1]) - date.fromisoformat(f[0])).days
+    except (TypeError, ValueError):
+        return None
+
+
+def save(db, origin, destination, cabin, fares, full=False):
+    """Save one route check. Does nothing when the check found no fares.
+
+    full=True marks a regular full check of the route (all its sampled dates). It becomes the
+    route's `latest` check for its trip length, and the one it replaces stops being latest.
+    Pages that want today's prices read only latest checks (price_rows_latest), about a
+    tenth of the rows that reading every check from the last few days took (D1's free plan
+    allows 5 million rows read a day for the account). One-off single fares stay latest = 0."""
     fares = [f for f in fares if f and f[2] is not None]
     if not fares:
         return
+    nights = _nights(fares[0])
+    if full:
+        db.execute(
+            """UPDATE checks SET latest = 0 WHERE origin = ? AND destination = ? AND cabin = ?
+               AND nights IS ? AND latest = 1""", [origin, destination, cabin, nights])
     db.execute(
-        "INSERT INTO checks (origin, destination, cabin, low, fares) VALUES (?, ?, ?, ?, ?)",
-        [origin, destination, cabin, min(f[2] for f in fares), json.dumps(fares, separators=(",", ":"))],
+        "INSERT INTO checks (origin, destination, cabin, low, fares, nights, latest) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [origin, destination, cabin, min(f[2] for f in fares), json.dumps(fares, separators=(",", ":")),
+         nights, 1 if full else 0],
     )
 
 
