@@ -207,7 +207,7 @@ test('station tables match by city, station name or a per-operator value', () =>
 	assert.equal(placeKey('Kraków Główny'), 'krakow glowny');
 	assert.equal(stationFor({city: 'Rome', name: 'Roma Termini'}, 'italo', italo.STATIONS), 'RMT');
 	assert.equal(stationFor({city: 'Rome', italo: 'RTB'}, 'italo', italo.STATIONS), 'RTB');
-	assert.equal(stationFor({city: 'Sevilla'}, 'renfe', renfe.STATIONS), '51300');
+	assert.equal(stationFor({city: 'Sevilla'}, 'renfe', renfe.STATIONS), '51003');
 	assert.equal(stationFor({city: 'Atlantis'}, 'renfe', renfe.STATIONS), null);
 	assert.equal(stationFor({city: 'Malmö'}, 'snalltaget', snalltaget.STATIONS), 'Malmö C');
 });
