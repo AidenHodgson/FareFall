@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from datetime import date, timedelta
 
-acct, token = os.environ["CF_ACCOUNT_ID"], os.environ["CF_API_TOKEN"]
+acct, token = os.environ["CF_ACCOUNT_ID"].strip(), os.environ["CF_API_TOKEN"].strip()
 day = os.environ.get("DAY") or date.today().isoformat()
 prev = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
 
