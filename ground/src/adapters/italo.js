@@ -29,8 +29,6 @@ export const STATIONS = {
 	'reggio emilia': 'AAV',
 };
 
-let token = null;
-
 async function login() {
 	const r = await fetchText(`${SITE}/api/login`, {
 		method: 'POST',
@@ -41,8 +39,7 @@ async function login() {
 	const cookies = r.headers.getSetCookie?.() ?? [];
 	const found = cookies.map((c) => c.match(/^BIGSessionToken=([^;]+)/)?.[1]).find(Boolean);
 	if (!found) throw new Error('Italo login gave no session token');
-	token = found;
-	return token;
+	return found;
 }
 
 export function searchBody(from, to, date) {
@@ -104,25 +101,28 @@ async function search(leg, {date}) {
 	if (!from || !to) return {status: 'not_found', note: `no Italo station for ${from ? leg.to.city : leg.from.city}`};
 	if (from === to) return {status: 'no_route', offers: []};
 
-	const start = async () => fetchJson(API, {
-		method: 'POST',
-		headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${token ?? await login()}`},
-		body: JSON.stringify(searchBody(from, to, date)),
-	});
+	// Italo allows one search per session, so every search gets a fresh one.
+	const bearer = await login();
 	let op;
 	try {
-		op = await start();
+		op = await fetchJson(API, {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${bearer}`},
+			body: JSON.stringify(searchBody(from, to, date)),
+		});
 	} catch (e) {
-		if (e.status !== 401) throw e;
-		token = null; // the session ran out; one fresh one
-		op = await start();
+		// "stations are not loaded in planning": Italo does not run that pair.
+		if (e.status === 404 && /invalidtriprequest|not loaded in planning/i.test(e.message)) {
+			return {status: 'no_route', matched: {from, to}, offers: [], note: 'Italo does not run between these stations'};
+		}
+		throw e;
 	}
 	if (!op?.operationId) return {status: 'no_price', note: 'Italo started no search'};
 
 	let status = null;
 	for (let i = 0; i < 8; i++) {
 		await sleep(pollWait(op.pollAfter));
-		status = await fetchJson(`${API}/status/${op.operationId}`, {headers: {'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${token}`}});
+		status = await fetchJson(`${API}/status/${op.operationId}`, {headers: {'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${bearer}`}});
 		if (status?.trips?.length) break;
 	}
 	const checkedAt = new Date().toISOString();
