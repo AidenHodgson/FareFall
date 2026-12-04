@@ -1,0 +1,9 @@
+{
+  "id": "swiss-test",
+  "title": "Swiss test legs",
+  "note": "Domestic Swiss trips, to check SBB fares work before trying border crossings.",
+  "legs": [
+    {"from": {"city": "Zurich", "name": "Zürich HB", "country": "CH"}, "to": {"city": "Lucerne", "name": "Luzern", "country": "CH"}, "dayOffset": 0},
+    {"from": {"city": "Buchs SG", "name": "Buchs SG", "country": "CH"}, "to": {"city": "Lucerne", "name": "Luzern", "country": "CH"}, "dayOffset": 1}
+  ]
+}
