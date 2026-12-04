@@ -108,9 +108,20 @@ Operator APIs can't be reached from the Claude sandbox, so test through Actions:
 `gh api -X POST repos/AidenHodgson/SeatDip/actions/workflows/ground-check.yml/dispatches -f ref=main -f "inputs[start_date]=YYYY-MM-DD" -f "inputs[only]=trenitalia,sbb"`.
 The summary is on the run page; `results.json` is in the run's download (artifact). Rules for operators: identify
 ourselves in the user agent, stay slow, cache, and if an operator blocks or objects, stop. Don't route around a
-block with another of their endpoints. Status so far: Trenitalia works without a key (only `SALEABLE` options
-count as buyable); DB's app API answers HTTP 452 OPS_BLOCKED from GitHub's servers, so the adapter stops after
-the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
+block with another of their endpoints, a faked browser, or anyone else's credentials: only use keys issued to us
+(a key an operator ships inside its own website, like SJ's, is off limits). Each adapter lists the countries it
+sells (`covers`) and is only asked about legs touching them.
+
+Status (Dec 4): Trenitalia works without a key (only `SALEABLE` options count as buyable). SBB works with our two
+free keys (`OJP_API_KEY` for trips, `OJP_FARE_API_KEY` for fares; NOVA can't price trips ending outside CH/LI).
+DB answers HTTP 452 OPS_BLOCKED and ÖBB a bot wall (403) to GitHub's servers; both adapters stop after the first
+refusal.
+
+`ground/survey/survey.js` (manual "Europe operator survey" Action, `ground-survey.yml`, inputs `date` and `only`) is
+test tooling: a real price search for operators whose request format is known, and a can-a-server-load-it check for
+about 40 more. Dec 4 results are in the planner doc ("Europe price coverage"): live prices from Trenitalia, Italo,
+Renfe, RegioJet, Leo Express, MÁV, Snälltåget, European Sleeper and FlixBus; blocked: DB, ÖBB, SNCF, Eurostar's
+booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar Bus.
 
 ## Secrets (names only)
 
