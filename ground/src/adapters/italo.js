@@ -123,7 +123,8 @@ async function search(leg, {date}) {
 	for (let i = 0; i < 8; i++) {
 		await sleep(pollWait(op.pollAfter));
 		status = await fetchJson(`${API}/status/${op.operationId}`, {headers: {'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${bearer}`}});
-		if (status?.trips?.length) break;
+		// Trips can come back before their trains are filled in; wait for those.
+		if ((status?.trips ?? []).some((t) => t.travelSolutions?.length) || status?.isCompleted) break;
 	}
 	const checkedAt = new Date().toISOString();
 	const journeys = (status?.trips ?? []).flatMap((t) => (t.travelSolutions ?? []).flatMap((s) => s.journeys ?? []));
