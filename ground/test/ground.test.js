@@ -101,6 +101,7 @@ test('SBB picks the train station, not a namesake bus stop', () => {
 
 test('SBB says needs key without one', async () => {
 	delete process.env.OJP_FARE_API_KEY;
+	delete process.env.OJP_API_KEY;
 	const [sbb] = pickAdapters('sbb');
 	const r = await sbb.priceLeg(leg, {date: '2027-01-12'});
 	assert.equal(r.status, 'needs_key');

@@ -48,6 +48,7 @@ jobs:
           START_DATE: ${{ inputs.start_date }}
           ONLY: ${{ inputs.only }}
           RAW: ${{ inputs.raw && '1' || '' }}
+          OJP_API_KEY: ${{ secrets.OJP_API_KEY }}
           OJP_FARE_API_KEY: ${{ secrets.OJP_FARE_API_KEY }}
         run: node src/run-route.js
       - uses: actions/upload-artifact@v4

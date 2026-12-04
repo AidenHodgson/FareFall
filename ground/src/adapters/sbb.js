@@ -4,7 +4,9 @@
 // adapter just reports "needs key".
 //
 // Three calls per leg: find each stop, plan the trip, then ask the fare for
-// that exact trip. Untested until a key exists, so expect to adjust it.
+// that exact trip. SBB gives out separate keys: OJP_API_KEY for stops and trips
+// (OJP 2.0) and OJP_FARE_API_KEY for prices (OJP Fare). With only one set, it is
+// used for both.
 
 import {fetchText, HttpError} from '../util.js';
 import {makeOffer} from '../offer.js';
@@ -68,12 +70,15 @@ export function parseFare(xml) {
 	return prices;
 }
 
-async function ojp(body, url = TRIP_URL) {
+const tripKey = () => process.env.OJP_API_KEY || process.env.OJP_FARE_API_KEY;
+const fareKey = () => process.env.OJP_FARE_API_KEY || process.env.OJP_API_KEY;
+
+async function ojp(body, url = TRIP_URL, key = tripKey()) {
 	const r = await fetchText(url, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/xml',
-			'Authorization': `Bearer ${process.env.OJP_FARE_API_KEY}`,
+			'Authorization': `Bearer ${key}`,
 		},
 		body,
 	});
@@ -131,8 +136,8 @@ async function findStop(query) {
 }
 
 export async function priceLeg(leg, {date}) {
-	if (!process.env.OJP_FARE_API_KEY) {
-		return {status: 'needs_key', note: 'add a free opentransportdata.swiss key as the OJP_FARE_API_KEY secret'};
+	if (!tripKey()) {
+		return {status: 'needs_key', note: 'add free opentransportdata.swiss keys as the OJP_API_KEY and OJP_FARE_API_KEY secrets'};
 	}
 	const from = await findStop(leg.from.sbb ?? leg.from.name);
 	const to = await findStop(leg.to.sbb ?? leg.to.name);
@@ -158,10 +163,10 @@ export async function priceLeg(leg, {date}) {
         <siri:RequestTimestamp>{{now}}</siri:RequestTimestamp>
         <TripFareRequest>${trip}</TripFareRequest>
         <Params><FareAuthorityFilter>ch:1:NOVA</FareAuthorityFilter><TravelClass>second</TravelClass></Params>
-      </OJPFareRequest>`), fareUrl());
+      </OJPFareRequest>`), fareUrl(), fareKey());
 	} catch (e) {
 		if (e.status === 401 || e.status === 403) {
-			return {status: 'needs_key', note: `the key isn't subscribed to OJP Fare (HTTP ${e.status})`, matched: {from: from.name, to: to.name}, offers: []};
+			return {status: 'needs_key', note: `the OJP_FARE_API_KEY key isn't subscribed to OJP Fare (HTTP ${e.status})`, matched: {from: from.name, to: to.name}, offers: []};
 		}
 		throw e;
 	}
