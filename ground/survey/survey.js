@@ -70,25 +70,28 @@ function must(r, what) {
 
 // Every positive number under a price-looking key, anywhere in the answer.
 const PRICE_KEY = /^(price|prices|amount|total|totalprice|pricefrom|creditpricefrom|minprice|lowestprice|fare|value|grossprice|bestprice)$/i;
-export function findPrices(node, out = [], key = '') {
+export function findPrices(node, out = [], key = '', underPrice = false) {
 	if (node == null) return out;
+	const hit = PRICE_KEY.test(key) || underPrice;
 	if (typeof node === 'number') {
-		if (PRICE_KEY.test(key) && node > 0 && node < 100000) out.push(node);
+		if (hit && node > 0 && node < 100000) out.push(node);
 		return out;
 	}
 	if (typeof node === 'string') {
-		if (PRICE_KEY.test(key) && /^\d+(\.\d+)?$/.test(node) && Number(node) > 0) out.push(Number(node));
+		if (hit && /^\d+(\.\d+)?$/.test(node) && Number(node) > 0) out.push(Number(node));
 		return out;
 	}
-	if (Array.isArray(node)) { for (const v of node) findPrices(v, out, key); return out; }
-	if (typeof node === 'object') for (const [k, v] of Object.entries(node)) findPrices(v, out, k);
+	if (Array.isArray(node)) { for (const v of node) findPrices(v, out, key, underPrice); return out; }
+	// {eur: 59} under a "prices" key: the children are amounts by currency
+	const priceMap = /^prices?$/i.test(key);
+	if (typeof node === 'object') for (const [k, v] of Object.entries(node)) findPrices(v, out, k, priceMap && /^[a-z]{3}$/i.test(k));
 	return out;
 }
 const priced = (data, currency, extra = '') => {
 	const ps = findPrices(data);
 	return ps.length
 		? {result: 'prices', low: Math.min(...ps), currency, count: ps.length, note: extra}
-		: {result: 'no_prices', note: `answered, but no price found${extra ? `; ${extra}` : ''}`};
+		: {result: 'no_prices', note: `answered, but no price found${extra ? `; ${extra}` : ''}`, sample: JSON.stringify(data ?? null).slice(0, 600)};
 };
 
 // ---------------------------------------------------------------------------
@@ -171,9 +174,15 @@ const PRICE_PROBES = [
 			eszkozSzamok: [], isOfDetailedSearch: false, isFromTimeTable: false}}), 'offer request');
 		return priced(r.data?.route ?? r.data, 'HUF');
 	}},
-	{id: 'leoexpress', name: 'Leo Express', country: 'CZ/SK/PL', trip: 'GraphQL endpoint (no price query yet)', async run() {
-		const r = must(await req('https://graph.leoexpress.com/le', {method: 'POST', json: true, body: {query: '{__typename}'}}), 'graphql');
-		return {result: 'reachable', note: `GraphQL answered (${r.status}); price search exists (searchResults), query text still to build`};
+	{id: 'leoexpress', name: 'Leo Express', country: 'CZ/SK/PL', trip: 'Praha hl.n. → Ostrava hl.n.', async run() {
+		const query = `query ($from: String, $to: String, $date: String, $persons: [RateArgument], $currency: String, $locale: String, $platform: String) {
+			searchResults(from: $from, to: $to, date: $date, persons: $persons, currency: $currency, locale: $locale, platform: $platform) {
+				return_code return_msg connections { departure class_info { record_id total } } } }`;
+		const d = DATE.split('-').reverse().join('.');
+		const r = must(await req('https://graph.leoexpress.com/le', {method: 'POST', json: true, body: {query, variables: {
+			from: '5457076', to: '5434364', date: d, persons: [{name: 'adult', cards: []}], currency: 'EUR', locale: 'en', platform: 'website'}}}), 'search');
+		if (r.data?.errors?.length) return {result: 'no_prices', note: r.data.errors[0].message?.slice(0, 200)};
+		return priced(r.data?.data?.searchResults?.connections, 'EUR');
 	}},
 ];
 
@@ -201,6 +210,8 @@ const OPEN_PROBES = [
 // ---------------------------------------------------------------------------
 
 const REACH = [
+	['eurostar_api', 'Eurostar booking API', 'UK/FR/BE/NL', 'https://site-api.eurostar.com/gateway'],
+	['vr_api', 'VR (Finland) price API', 'FI', 'https://www.vr.fi/api/trpc/station.getStations?batch=1&input=%7B%7D'],
 	['db', 'Deutsche Bahn', 'DE', 'https://int.bahn.de/en'],
 	['oebb', 'ÖBB', 'AT', 'https://shop.oebbtickets.at/en/ticket'],
 	['westbahn', 'Westbahn', 'AT', 'https://westbahn.at/en/'],
@@ -263,7 +274,7 @@ async function runProbe(p, kind) {
 	} catch (e) {
 		const blocked = e.name === 'Blocked';
 		return {id: p.id, name: p.name, country: p.country, trip: p.trip, kind, ms: Date.now() - started,
-			result: blocked ? 'blocked' : 'error', note: (e.name === 'TimeoutError' ? 'timed out' : e.message).slice(0, 300)};
+			result: blocked ? 'blocked' : 'error', note: (e.name === 'TimeoutError' ? 'timed out' : `${e.message}${e.cause?.code ? ` (${e.cause.code})` : ''}${e.cause?.message && !e.cause?.code ? ` (${e.cause.message})` : ''}`).slice(0, 300)};
 	}
 }
 
@@ -291,7 +302,7 @@ for (const p of PRICE_PROBES) if (want(p.id)) { rows.push(await runProbe(p, 'pri
 for (const p of OPEN_PROBES) if (want(p.id)) { rows.push(await runProbe(p, 'open')); console.log(JSON.stringify(rows.at(-1))); await sleep(GAP_MS); }
 for (const r of REACH) if (want(r[0])) {
 	let row;
-	try { row = await reach(r); } catch (e) { row = {id: r[0], name: r[1], country: r[2], kind: 'reach', result: 'error', note: e.name === 'TimeoutError' ? 'timed out' : String(e.message).slice(0, 200)}; }
+	try { row = await reach(r); } catch (e) { row = {id: r[0], name: r[1], country: r[2], kind: 'reach', result: 'error', note: e.name === 'TimeoutError' ? 'timed out' : `${e.message}${e.cause?.code ? ` (${e.cause.code})` : ''}`.slice(0, 200)}; }
 	rows.push(row); console.log(JSON.stringify(row)); await sleep(800);
 }
 
