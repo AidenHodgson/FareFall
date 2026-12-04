@@ -1,15 +1,24 @@
 // Asks each operator for a price on one leg, one operator at a time, and
 // keeps going when one fails. Every result has the same shape, so the site
-// can later show "Trenitalia €29.90, DB €39.90, SBB needs key" side by side.
+// can later show "Trenitalia €29.90, Italo €24.90, FlixBus €12.99" side by side.
 
 import * as db from './adapters/db.js';
 import * as trenitalia from './adapters/trenitalia.js';
 import * as sbb from './adapters/sbb.js';
 import * as oebb from './adapters/oebb.js';
+import * as italo from './adapters/italo.js';
+import * as renfe from './adapters/renfe.js';
+import * as mav from './adapters/mav.js';
+import * as regiojet from './adapters/regiojet.js';
+import * as leoexpress from './adapters/leoexpress.js';
+import * as europeansleeper from './adapters/europeansleeper.js';
+import * as snalltaget from './adapters/snalltaget.js';
+import * as flixbus from './adapters/flixbus.js';
 import {bestOffer} from './offer.js';
 import {describeError, sleep} from './util.js';
 
-export const ADAPTERS = {db, trenitalia, sbb, oebb};
+// National railways first, then private trains, then buses.
+export const ADAPTERS = {db, trenitalia, italo, sbb, oebb, renfe, mav, regiojet, leoexpress, europeansleeper, snalltaget, flixbus};
 
 // Only ask an operator about legs that start or end in a country it sells.
 export function servesLeg(adapter, leg) {

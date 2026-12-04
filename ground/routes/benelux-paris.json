@@ -1,0 +1,50 @@
+{
+  "id": "benelux-paris",
+  "title": "Amsterdam, Bruges, Brussels, Paris",
+  "note": "NS, SNCB, SNCF and Eurostar all refuse servers, so this mostly shows buses and the night train.",
+  "legs": [
+    {
+      "from": {
+        "city": "Amsterdam",
+        "name": "Amsterdam Centraal",
+        "country": "NL"
+      },
+      "to": {
+        "city": "Bruges",
+        "local": "Brugge",
+        "name": "Brugge",
+        "country": "BE"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Bruges",
+        "local": "Brugge",
+        "name": "Brugge",
+        "country": "BE"
+      },
+      "to": {
+        "city": "Brussels",
+        "local": "Bruxelles",
+        "name": "Bruxelles-Midi",
+        "country": "BE"
+      },
+      "dayOffset": 2
+    },
+    {
+      "from": {
+        "city": "Brussels",
+        "local": "Bruxelles",
+        "name": "Bruxelles-Midi",
+        "country": "BE"
+      },
+      "to": {
+        "city": "Paris",
+        "name": "Paris",
+        "country": "FR"
+      },
+      "dayOffset": 4
+    }
+  ]
+}

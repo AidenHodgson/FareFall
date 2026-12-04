@@ -1,0 +1,37 @@
+{
+  "id": "poland",
+  "title": "Warsaw, Kraków, Gdańsk",
+  "note": "PKP Intercity (the Polish national railway) refuses servers, so trains here depend on the private operators.",
+  "legs": [
+    {
+      "from": {
+        "city": "Warsaw",
+        "local": "Warszawa",
+        "name": "Warszawa Centralna",
+        "country": "PL"
+      },
+      "to": {
+        "city": "Kraków",
+        "local": "Kraków",
+        "name": "Kraków Główny",
+        "country": "PL"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Kraków",
+        "local": "Kraków",
+        "name": "Kraków Główny",
+        "country": "PL"
+      },
+      "to": {
+        "city": "Gdańsk",
+        "local": "Gdańsk",
+        "name": "Gdańsk Główny",
+        "country": "PL"
+      },
+      "dayOffset": 3
+    }
+  ]
+}

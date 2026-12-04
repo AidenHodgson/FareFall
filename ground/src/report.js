@@ -1,11 +1,12 @@
 // Turns priced legs into a readable markdown summary (for the GitHub run page).
 
 const SYMBOL = {EUR: '€', CHF: 'CHF ', GBP: '£'};
+const WHOLE = new Set(['HUF', 'CZK', 'SEK', 'NOK', 'DKK']);
 
 export function money(price, currency) {
 	if (price == null) return '';
 	const sym = SYMBOL[currency] ?? `${currency} `;
-	return `${sym}${price.toFixed(2)}`;
+	return `${sym}${WHOLE.has(currency) ? Math.round(price) : price.toFixed(2)}`;
 }
 
 export function legName(leg) {
@@ -47,8 +48,48 @@ export function cell(result) {
 	}
 }
 
+// Only the operators that were asked about at least one leg get a column.
+function askedOperators(run) {
+	return run.operators.filter((o) => run.legs.some((p) => p.results.some((r) => r.operator === o.name)));
+}
+
+// What kinds of transport a leg has a live, full-trip price for.
+export function legModes(priced) {
+	const modes = new Set();
+	for (const r of priced.results) {
+		if (r.status !== 'ok') continue;
+		for (const o of r.offers ?? []) if (o.price != null && !o.partialFare) modes.add(o.mode ?? 'train');
+	}
+	return modes;
+}
+
+// One table across several routes: which legs we can price live, and how.
+export function buildCoverage(runs) {
+	const lines = ['## Coverage across all routes', ''];
+	lines.push('| Route | Leg | Day | Cheapest | Live prices from | Blocked or failed |');
+	lines.push('|---|---|---|---|---|---|');
+	let train = 0, busOnly = 0, none = 0, total = 0;
+	for (const run of runs) {
+		for (const p of run.legs) {
+			total++;
+			const modes = legModes(p);
+			if (modes.has('train') || modes.has('night train')) train++;
+			else if (modes.size) busOnly++;
+			else none++;
+			const live = p.results.filter((r) => r.status === 'ok' && (r.offers ?? []).some((o) => o.price != null && !o.partialFare)).map((r) => r.label);
+			const bad = p.results.filter((r) => ['blocked', 'error'].includes(r.status)).map((r) => `${r.label} (${r.status})`);
+			const best = p.best ? `${money(p.best.price, p.best.currency)} ${p.results.find((r) => r.operator === p.best.operator)?.label ?? p.best.operator}${p.best.mode && p.best.mode !== 'train' ? ` ${p.best.mode}` : ''}` : 'none';
+			lines.push(`| ${run.title} | ${legName(p.leg)} | ${shortDate(p.date)} | ${best} | ${live.join(', ') || 'none'} | ${bad.join(', ') || ''} |`);
+		}
+	}
+	lines.push('');
+	lines.push(`**${total} legs:** ${train} with a live train price, ${busOnly} with only a bus price, ${none} with no live price.`);
+	lines.push('');
+	return lines.join('\n') + '\n';
+}
+
 export function buildMarkdown(run) {
-	const ops = run.operators;
+	const ops = askedOperators(run);
 	const lines = [];
 	lines.push(`## ${run.title}`);
 	lines.push('');
@@ -91,7 +132,12 @@ export function buildMarkdown(run) {
 			for (const o of priced) {
 				const trains = o.trains.length ? ` ${o.trains.join(' + ')}` : '';
 				const changes = o.changes == null ? '' : `, ${o.changes} change${o.changes === 1 ? '' : 's'}`;
-				lines.push(`  - ${money(o.price, o.currency)}${o.partialFare ? ' (partial or not buyable)' : ''}: ${hhmm(o.depart)} to ${hhmm(o.arrive)}, ${hours(o.durationMin)}${changes}${trains}`);
+				if (o.dayLow) {
+					lines.push(`  - ${money(o.price, o.currency)}: cheapest fare that day (the operator does not say which train)`);
+					continue;
+				}
+				const by = o.mode && o.mode !== 'train' ? ` by ${o.mode}` : '';
+				lines.push(`  - ${money(o.price, o.currency)}${o.partialFare ? ' (partial or not buyable)' : ''}: ${hhmm(o.depart)} to ${hhmm(o.arrive)}${by}, ${hours(o.durationMin)}${changes}${trains}`);
 			}
 		}
 	}

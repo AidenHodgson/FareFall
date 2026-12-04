@@ -187,3 +187,173 @@ test('SBB trip sent for a fare uses parent stations and keeps its namespaces', (
 	assert.match(out, /<LegBoard><siri:StopPointRef>ch:1:sloid:5000<\/siri:StopPointRef>/);
 	assert.match(out, /<LegStart><siri:StopPointRef>ch:1:sloid:5000:1<\/siri:StopPointRef>/);
 });
+
+// ---------------------------------------------------------------------------
+// Operators added Dec 4 (shapes from each operator's own site's API)
+// ---------------------------------------------------------------------------
+
+import {placeKey, stationFor, looksBlocked, stopOnRefusal, isoInZone} from '../src/util.js';
+import * as italo from '../src/adapters/italo.js';
+import * as renfe from '../src/adapters/renfe.js';
+import * as regiojet from '../src/adapters/regiojet.js';
+import * as flixbus from '../src/adapters/flixbus.js';
+import * as mav from '../src/adapters/mav.js';
+import * as leo from '../src/adapters/leoexpress.js';
+import * as snalltaget from '../src/adapters/snalltaget.js';
+import * as sleeper from '../src/adapters/europeansleeper.js';
+import {ADAPTERS} from '../src/pricer.js';
+
+test('station tables match by city, station name or a per-operator value', () => {
+	assert.equal(placeKey('Kraków Główny'), 'krakow glowny');
+	assert.equal(stationFor({city: 'Rome', name: 'Roma Termini'}, 'italo', italo.STATIONS), 'RMT');
+	assert.equal(stationFor({city: 'Rome', italo: 'RTB'}, 'italo', italo.STATIONS), 'RTB');
+	assert.equal(stationFor({city: 'Sevilla'}, 'renfe', renfe.STATIONS), '51300');
+	assert.equal(stationFor({city: 'Atlantis'}, 'renfe', renfe.STATIONS), null);
+	assert.equal(stationFor({city: 'Malmö'}, 'snalltaget', snalltaget.STATIONS), 'Malmö C');
+});
+
+test('refusals stop an operator for the rest of the run', async () => {
+	assert.equal(looksBlocked({status: 403}), true);
+	assert.equal(looksBlocked({status: 500, message: 'HTTP 500'}), false);
+	assert.equal(looksBlocked({status: 200, message: 'not JSON: <html>Just a moment...'}), true);
+	let calls = 0;
+	const guarded = stopOnRefusal('Test', async () => {
+		calls++;
+		throw Object.assign(new Error('HTTP 429 from x'), {status: 429});
+	});
+	assert.equal((await guarded({}, {})).status, 'blocked');
+	assert.equal((await guarded({}, {})).note, 'skipped, Test already refused us this run');
+	assert.equal(calls, 1);
+	const bug = stopOnRefusal('Test', async () => { throw new Error('boom'); });
+	await assert.rejects(() => bug({}, {}), /boom/);
+});
+
+test('every operator has a name, label and price function', () => {
+	for (const [key, a] of Object.entries(ADAPTERS)) {
+		assert.equal(a.name, key);
+		assert.equal(typeof a.label, 'string');
+		assert.equal(typeof a.priceLeg, 'function');
+	}
+});
+
+test('Italo: direct trains count, trips with a change never win', () => {
+	const seg = (n, std, sta, prices) => ({trainNumber: n, std, sta, fares: [{paxFares: prices.map(([full, disc]) => ({paxType: 'ADT', fullPaxFarePrice: full, fullPaxDiscountPrice: disc}))}]});
+	assert.equal(italo.segmentPrice(seg('9901', '', '', [[59.9, 0], [79.9, 29.9]])), 29.9);
+	const direct = italo.journeyToOffer({serviceProvider: 'ITALO', segments: [seg('9901', '2027-01-12T06:00:00', '2027-01-12T09:10:00', [[39.9, 0]])]});
+	assert.equal(direct.price, 39.9);
+	assert.equal(direct.durationMin, 190);
+	assert.equal(direct.partialFare, false);
+	const change = italo.journeyToOffer({serviceProvider: 'ITALO', segments: [seg('1', 'a', 'b', [[20, 0]]), seg('2', 'c', 'd', [[15, 0]])]});
+	assert.equal(change.price, 35);
+	assert.equal(change.partialFare, true);
+	assert.equal(italo.searchBody('MC_', 'RMT', '2027-01-12').departureStation, 'MC_');
+});
+
+test('Renfe: the price calendar gives a day-low price only when on sale', () => {
+	const o = renfe.calendarToOffer({date: '2026-12-18', minPriceAvailable: true, minPrice: 37});
+	assert.equal(o.price, 37);
+	assert.equal(o.dayLow, true);
+	assert.equal(o.depart, null);
+	assert.equal(renfe.calendarToOffer({date: '2027-03-01', minPriceAvailable: false, minPrice: 0}), null);
+});
+
+test('RegioJet: cities by name or alias, sold-out trains keep times but no price', () => {
+	const map = new Map([['praha', {id: 10202003, name: 'Prague'}], ['prague', {id: 10202003, name: 'Prague'}]]);
+	assert.equal(regiojet.findCity(map, {city: 'Prague'}).id, 10202003);
+	assert.equal(regiojet.findCity(map, {city: 'Ostrava'}), null);
+	const r = {departureTime: '2027-01-12T06:20:00.000+01:00', arrivalTime: '2027-01-12T10:30:00.000+01:00', priceFrom: 14.9, transfersCount: 0, freeSeatsCount: 120, vehicleTypes: ['TRAIN']};
+	const o = regiojet.routeToOffer(r, 'now', 'url');
+	assert.equal(o.price, 14.9);
+	assert.equal(o.durationMin, 250);
+	assert.equal(o.mode, 'train');
+	assert.equal(regiojet.routeToOffer({...r, freeSeatsCount: 0}, 'now', 'url').price, null);
+	assert.equal(regiojet.routeToOffer({...r, vehicleTypes: ['BUS']}, 'now', 'url').mode, 'bus');
+});
+
+test('FlixBus: picks the city in the right country and reads ride results', () => {
+	const items = [{id: 'a', name: 'Paris', country: 'US'}, {id: 'b', name: 'Paris', country: 'FR'}];
+	assert.equal(flixbus.pickCity(items, {city: 'Paris', country: 'FR'}).id, 'b');
+	assert.equal(flixbus.pickCity(items, {city: 'Paris'}).id, 'a');
+	const r = {status: 'available', departure: {date: '2027-01-12T07:00:00.000+01:00'}, arrival: {date: '2027-01-12T11:35:00.000+01:00'}, duration: {hours: 4, minutes: 35}, price: {total: 19.99}, available: {seats: 7}, legs: [{means_of_transport: 'bus'}]};
+	const o = flixbus.resultToOffer(r, 'now', 'url');
+	assert.equal(o.price, 19.99);
+	assert.equal(o.durationMin, 275);
+	assert.equal(o.mode, 'bus');
+	assert.equal(o.seatsLeft, 7);
+	assert.equal(flixbus.resultToOffer({...r, status: 'full'}, 'now', 'url').price, null);
+	assert.equal(flixbus.resultToOffer({...r, legs: [{means_of_transport: 'train'}]}, 'now', 'url').mode, 'train');
+});
+
+test('MÁV: second-class total for the whole trip', () => {
+	const route = {
+		departure: {time: '2027-01-12T06:35:00+01:00'}, arrival: {time: '2027-01-12T09:11:00+01:00'}, travelTimeMin: '156', transfersCount: 0,
+		travelClasses: [{name: '1', price: {amount: 5500, currency: {name: 'HUF'}}}, {name: '2', price: {amount: 4060, currency: {name: 'HUF'}}}],
+		details: {trainFullName: '860 (BALATON)'},
+	};
+	const o = mav.routeToOffer(route, 'now');
+	assert.equal(o.price, 4060);
+	assert.equal(o.currency, 'HUF');
+	assert.equal(o.durationMin, 156);
+	assert.deepEqual(o.trains, ['860 (BALATON)']);
+	assert.equal(mav.routeToOffer({...route, pricingFailed: true}, 'now').price, null);
+	assert.equal(mav.offerBody('005510009', '008108000', '2027-01-12').startStationCode, '005510009');
+	assert.equal(stationFor({city: 'Vienna'}, 'mav', mav.STATIONS), '008108000');
+});
+
+test('Leo Express: Unix times become Prague local time', () => {
+	const map = new Map([['praha hl n', {id: '5457076', name: 'Praha hl.n.'}], ['ostrava hl n', {id: '5434364', name: 'Ostrava hl.n.'}]]);
+	assert.equal(leo.findStation(map, {city: 'Prague', local: 'Praha'}).id, '5457076');
+	assert.equal(leo.findStation(map, {city: 'Brno'}), null);
+	const dep = Date.parse('2027-01-12T06:12:00+01:00') / 1000;
+	const o = leo.connectionToOffer({departure: dep, arrival: dep + 3 * 3600 + 20 * 60, allowed: true, currency: 'EUR', class_info: [{total: 21.9}, {total: 12.9}], transfers: [], lines: [{}]}, 'now');
+	assert.equal(o.price, 12.9);
+	assert.equal(o.depart, '2027-01-12T06:12:00+01:00');
+	assert.equal(o.durationMin, 200);
+	assert.equal(o.changes, 0);
+	assert.equal(leo.connectionToOffer({departure: dep, arrival: dep + 60, allowed: false, class_info: {total: 9}}, 'now').price, null);
+});
+
+test('Snälltåget: cheapest bundle, nothing when not bookable', () => {
+	const route = {
+		legs: [{serviceType: {modality: 'SLEEPER_RAIL_SERVICE', name: 'Nattåg'}, departureStation: {departureTimestamp: '2027-01-12T19:30:00+01:00'}, arrivalStation: {arrivalTimestamp: '2027-01-13T08:10:00+01:00'}}],
+		bundleAvailability: {availability: true}, bundles: [{price: 899}, {price: 499}],
+	};
+	const o = snalltaget.routeToOffer(route, 'now');
+	assert.equal(o.price, 499);
+	assert.equal(o.currency, 'SEK');
+	assert.equal(o.mode, 'night train');
+	assert.equal(snalltaget.routeToOffer({...route, bundleAvailability: {availability: false}}, 'now').price, null);
+});
+
+test('European Sleeper: cheapest bookable fare in euros', () => {
+	const avail = {availabilityResult: {availability: {priceClasses: [
+		{bookable: true, fareTypes: [{bookable: true, prices: {eur: 79}}, {bookable: false, prices: {eur: 49}}]},
+		{bookable: true, fareTypes: [{bookable: true, prices: {eur: 59}}]},
+		{bookable: false, fareTypes: [{bookable: true, prices: {eur: 29}}]},
+	]}}};
+	assert.equal(sleeper.lowestPrice(avail), 59);
+	assert.equal(sleeper.lowestPrice({}), null);
+	assert.deepEqual(sleeper.tripTimes({departureTime: '2027-01-12T19:12:00', arrivalTime: '2027-01-13T08:40:00'}, '2027-01-12'), {depart: '2027-01-12T19:12:00', arrive: '2027-01-13T08:40:00'});
+});
+
+test('time zone helper', () => {
+	assert.equal(isoInZone(new Date('2027-07-01T10:00:00Z'), 'Europe/Madrid'), '2027-07-01T12:00:00+02:00');
+	assert.equal(isoInZone('nonsense', 'Europe/Madrid'), null);
+});
+
+test('coverage table counts train, bus-only and empty legs', async () => {
+	const {buildCoverage} = await import('../src/report.js');
+	const legA = {from: {city: 'Venice'}, to: {city: 'Florence'}};
+	const legB = {from: {city: 'Split'}, to: {city: 'Dubrovnik'}};
+	const legC = {from: {city: 'London'}, to: {city: 'Dublin'}};
+	const train = makeOffer({operator: 'italo', price: 29.9, mode: 'train'});
+	const bus = makeOffer({operator: 'flixbus', price: 15, mode: 'bus'});
+	const runs = [{title: 'T', operators: [], legs: [
+		{leg: legA, date: '2027-01-12', best: train, results: [{operator: 'italo', label: 'Italo', status: 'ok', offers: [train]}]},
+		{leg: legB, date: '2027-01-14', best: bus, results: [{operator: 'flixbus', label: 'FlixBus', status: 'ok', offers: [bus]}]},
+		{leg: legC, date: '2027-01-15', best: null, results: [{operator: 'flixbus', label: 'FlixBus', status: 'no_route', offers: []}]},
+	]}];
+	const md = buildCoverage(runs);
+	assert.match(md, /3 legs:\*\* 1 with a live train price, 1 with only a bus price, 1 with no live price/);
+	assert.match(md, /€15\.00 FlixBus bus/);
+});

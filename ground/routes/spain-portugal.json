@@ -1,0 +1,63 @@
+{
+  "id": "spain-portugal",
+  "title": "Barcelona to Porto through Madrid, Seville and Lisbon",
+  "note": "Renfe only sells about a month ahead. There is no train between Seville and Lisbon.",
+  "legs": [
+    {
+      "from": {
+        "city": "Barcelona",
+        "name": "Barcelona Sants",
+        "country": "ES"
+      },
+      "to": {
+        "city": "Madrid",
+        "name": "Madrid Puerta de Atocha",
+        "country": "ES"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Madrid",
+        "name": "Madrid Puerta de Atocha",
+        "country": "ES"
+      },
+      "to": {
+        "city": "Seville",
+        "local": "Sevilla",
+        "name": "Sevilla Santa Justa",
+        "country": "ES"
+      },
+      "dayOffset": 3
+    },
+    {
+      "from": {
+        "city": "Seville",
+        "local": "Sevilla",
+        "name": "Sevilla Santa Justa",
+        "country": "ES"
+      },
+      "to": {
+        "city": "Lisbon",
+        "local": "Lisboa",
+        "name": "Lisboa Santa Apolónia",
+        "country": "PT"
+      },
+      "dayOffset": 6
+    },
+    {
+      "from": {
+        "city": "Lisbon",
+        "local": "Lisboa",
+        "name": "Lisboa Santa Apolónia",
+        "country": "PT"
+      },
+      "to": {
+        "city": "Porto",
+        "name": "Porto Campanhã",
+        "country": "PT"
+      },
+      "dayOffset": 9
+    }
+  ]
+}

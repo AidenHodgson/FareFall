@@ -1,0 +1,46 @@
+{
+  "id": "balkan-coast",
+  "title": "Ljubljana to Dubrovnik down the coast",
+  "note": "Zagreb to Split has a slow train; the coast south of Split is buses only.",
+  "legs": [
+    {
+      "from": {
+        "city": "Ljubljana",
+        "name": "Ljubljana",
+        "country": "SI"
+      },
+      "to": {
+        "city": "Zagreb",
+        "name": "Zagreb Glavni kolodvor",
+        "country": "HR"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Zagreb",
+        "name": "Zagreb Glavni kolodvor",
+        "country": "HR"
+      },
+      "to": {
+        "city": "Split",
+        "name": "Split",
+        "country": "HR"
+      },
+      "dayOffset": 2
+    },
+    {
+      "from": {
+        "city": "Split",
+        "name": "Split",
+        "country": "HR"
+      },
+      "to": {
+        "city": "Dubrovnik",
+        "name": "Dubrovnik",
+        "country": "HR"
+      },
+      "dayOffset": 5
+    }
+  ]
+}

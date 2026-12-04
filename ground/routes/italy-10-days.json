@@ -1,0 +1,58 @@
+{
+  "id": "italy-10-days",
+  "title": "Italy in 10 days",
+  "note": "Venice, Florence, Rome, Naples. Trenitalia and Italo both run every leg.",
+  "legs": [
+    {
+      "from": {
+        "city": "Venice",
+        "local": "Venezia",
+        "name": "Venezia Santa Lucia",
+        "country": "IT",
+        "trenitalia": "Venezia S. Lucia"
+      },
+      "to": {
+        "city": "Florence",
+        "local": "Firenze",
+        "name": "Firenze Santa Maria Novella",
+        "country": "IT",
+        "trenitalia": "Firenze S. M. Novella"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Florence",
+        "local": "Firenze",
+        "name": "Firenze Santa Maria Novella",
+        "country": "IT",
+        "trenitalia": "Firenze S. M. Novella"
+      },
+      "to": {
+        "city": "Rome",
+        "local": "Roma",
+        "name": "Roma Termini",
+        "country": "IT",
+        "trenitalia": "Roma Termini"
+      },
+      "dayOffset": 3
+    },
+    {
+      "from": {
+        "city": "Rome",
+        "local": "Roma",
+        "name": "Roma Termini",
+        "country": "IT",
+        "trenitalia": "Roma Termini"
+      },
+      "to": {
+        "city": "Naples",
+        "local": "Napoli",
+        "name": "Napoli Centrale",
+        "country": "IT",
+        "trenitalia": "Napoli Centrale"
+      },
+      "dayOffset": 6
+    }
+  ]
+}

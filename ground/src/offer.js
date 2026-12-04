@@ -4,7 +4,7 @@ import {minutesBetween} from './util.js';
 
 // Rough rates for ranking offers in different currencies against each other.
 // Only used to pick "cheapest"; prices are always shown in their own currency.
-const APPROX_EUR = {EUR: 1, CHF: 1.07, GBP: 1.18, CZK: 0.04, HUF: 0.0025, PLN: 0.23};
+const APPROX_EUR = {EUR: 1, CHF: 1.07, GBP: 1.18, CZK: 0.04, HUF: 0.0025, PLN: 0.23, SEK: 0.087, DKK: 0.134, NOK: 0.085, RON: 0.2, BGN: 0.51};
 
 export function normCurrency(c) {
 	if (!c) return null;
@@ -31,6 +31,12 @@ export function makeOffer(o) {
 		// true when the operator only priced part of the trip (DB does this
 		// for journeys that leave its own network)
 		partialFare: Boolean(o.partialFare),
+		// 'train', 'bus' or 'night train'
+		mode: o.mode ?? 'train',
+		// true when the operator only told us the day's cheapest fare, not which
+		// train it is (Renfe's price calendar)
+		dayLow: Boolean(o.dayLow),
+		seatsLeft: o.seatsLeft ?? null,
 		bookUrl: o.bookUrl ?? null,
 		checkedAt: o.checkedAt ?? new Date().toISOString(),
 	};

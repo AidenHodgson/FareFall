@@ -1,7 +1,7 @@
 {
   "name": "seatdip-ground",
   "private": true,
-  "description": "Prototype: prices European train legs straight from the operators (DB, Trenitalia, SBB)",
+  "description": "Prototype: prices European train and bus legs straight from the operators",
   "type": "module",
   "engines": {
     "node": ">=22"

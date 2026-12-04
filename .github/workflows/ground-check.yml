@@ -1,24 +1,25 @@
 name: Ground price check
 
-# Prototype for the Europe ground planner: prices a sample train route
-# straight from Deutsche Bahn, Trenitalia and SBB and writes what each one
-# returned to the run summary (plus a results.json download). Manual only.
+# Prototype for the Europe ground planner: prices route files in ground/routes
+# straight from the operators (rail and bus) and writes what each one returned
+# to the run summary (plus a results.json download). Manual only. Routes run
+# one after another in one job, so no operator gets parallel requests from us.
 on:
   workflow_dispatch:
     inputs:
       route:
-        description: Route file in ground/routes (name without .json)
+        description: Route file in ground/routes (name without .json), several separated by commas, or "classic" for all eight
         default: alps-to-rome
       start_date:
         description: First travel day, YYYY-MM-DD (blank means three weeks from today)
         required: false
         default: ''
       only:
-        description: Operators to try, comma separated (db, trenitalia, sbb, oebb). Blank means all
+        description: Operators to try, comma separated (db, trenitalia, italo, sbb, oebb, renfe, mav, regiojet, leoexpress, europeansleeper, snalltaget, flixbus). Blank means all
         required: false
         default: ''
       raw:
-        description: Keep raw Trenitalia answers in the download, for debugging
+        description: Keep a couple of raw operator answers in the download, for debugging
         type: boolean
         default: false
 
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   price:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ground

@@ -1,0 +1,33 @@
+{
+  "id": "london-dublin-edinburgh",
+  "title": "London, Dublin and Edinburgh",
+  "note": "Two sea crossings (Irish Sea both ways). None of the working operators sell the rail and sail tickets, so this shows what a route with no live prices looks like.",
+  "legs": [
+    {
+      "from": {
+        "city": "London",
+        "name": "London",
+        "country": "GB"
+      },
+      "to": {
+        "city": "Dublin",
+        "name": "Dublin",
+        "country": "IE"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Dublin",
+        "name": "Dublin",
+        "country": "IE"
+      },
+      "to": {
+        "city": "Edinburgh",
+        "name": "Edinburgh",
+        "country": "GB"
+      },
+      "dayOffset": 3
+    }
+  ]
+}

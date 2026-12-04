@@ -1,0 +1,50 @@
+{
+  "id": "central-europe",
+  "title": "Berlin, Prague, Vienna, Budapest",
+  "note": "The classic Central Europe loop. DB and ÖBB refuse us, so this leans on RegioJet, MÁV, European Sleeper and FlixBus.",
+  "legs": [
+    {
+      "from": {
+        "city": "Berlin",
+        "name": "Berlin Hbf",
+        "country": "DE"
+      },
+      "to": {
+        "city": "Prague",
+        "local": "Praha",
+        "name": "Praha hl.n.",
+        "country": "CZ"
+      },
+      "dayOffset": 0
+    },
+    {
+      "from": {
+        "city": "Prague",
+        "local": "Praha",
+        "name": "Praha hl.n.",
+        "country": "CZ"
+      },
+      "to": {
+        "city": "Vienna",
+        "local": "Wien",
+        "name": "Wien Hbf",
+        "country": "AT"
+      },
+      "dayOffset": 3
+    },
+    {
+      "from": {
+        "city": "Vienna",
+        "local": "Wien",
+        "name": "Wien Hbf",
+        "country": "AT"
+      },
+      "to": {
+        "city": "Budapest",
+        "name": "Budapest-Keleti",
+        "country": "HU"
+      },
+      "dayOffset": 6
+    }
+  ]
+}
