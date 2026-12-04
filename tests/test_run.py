@@ -390,3 +390,12 @@ def test_write_budget_stops_checks(monkeypatch):
     monkeypatch.setenv("FORCE_CHECK", "1")
     main.run()
     assert db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"] == before  # budget spent: skipped
+
+
+def test_writes_today_reads_float_text():
+    db = FakeD1()
+    db.execute("INSERT INTO settings (key, value) VALUES (?, '2820.0')", [main._writes_key()])
+    assert main.writes_today(db) == 2820
+    db.rows_written = 30
+    main.record_writes(db)
+    assert main.writes_today(db) == 2850

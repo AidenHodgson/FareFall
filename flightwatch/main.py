@@ -225,7 +225,7 @@ def _writes_key():
 def writes_today(db):
     """Rows the checker has written today (UTC, the day D1's limit uses)."""
     rows = db.query("SELECT value FROM settings WHERE key = ?", [_writes_key()])
-    return int(rows[0]["value"]) if rows else 0
+    return int(float(rows[0]["value"] or 0)) if rows else 0  # D1 can hand numbers back as "2820.0"
 
 
 def record_writes(db):
@@ -236,8 +236,8 @@ def record_writes(db):
     db._recorded = getattr(db, "_recorded", 0) + new
     try:
         db.execute("""INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-                      ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + excluded.value,
-                      updated_at = excluded.updated_at""", [_writes_key(), new])
+                      ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS REAL) + CAST(excluded.value AS REAL) AS INTEGER),
+                      updated_at = excluded.updated_at""", [_writes_key(), str(int(new))])
         db.execute("DELETE FROM settings WHERE key LIKE 'writes:%' AND updated_at < datetime('now', '-7 days')")
     except Exception as e:
         log.warning("could not record rows written: %s", e)
