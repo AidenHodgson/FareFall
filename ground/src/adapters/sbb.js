@@ -205,7 +205,7 @@ export async function priceLeg(leg, {date}) {
         <Destination>
           <PlaceRef><StopPlaceRef>${esc(to.id)}</StopPlaceRef><Name><Text>${esc(to.name)}</Text></Name></PlaceRef>
         </Destination>
-        <Params><NumberOfResults>1</NumberOfResults><UseRealtimeData>none</UseRealtimeData></Params>
+        <Params><NumberOfResults>1</NumberOfResults><IncludeIntermediateStops>true</IncludeIntermediateStops><UseRealtimeData>none</UseRealtimeData></Params>
       </OJPTripRequest>`));
 	const trip = firstTripBlock(tripXml);
 	const fareTrip = trip ? tripForFare(tripXml, trip) : null;
