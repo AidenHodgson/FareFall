@@ -36,16 +36,26 @@ export function pickAdapters(only) {
 	return wanted.map((w) => ADAPTERS[w]);
 }
 
+// An operator that times out twice in one run is skipped for the rest of it,
+// rather than making every later leg wait for it.
+const timeouts = new Map();
+const MAX_TIMEOUTS = 2;
+
 export async function priceLeg(leg, {date, adapters = Object.values(ADAPTERS), pauseMs = 1500} = {}) {
 	const results = [];
 	for (const adapter of adapters) {
 		if (!servesLeg(adapter, leg)) continue;
+		if ((timeouts.get(adapter.name) ?? 0) >= MAX_TIMEOUTS) {
+			results.push({operator: adapter.name, label: adapter.label, ms: 0, offers: [], status: 'error', error: 'skipped, timed out twice already this run'});
+			continue;
+		}
 		const started = Date.now();
 		let r;
 		try {
 			r = await adapter.priceLeg(leg, {date});
 		} catch (e) {
 			r = {status: 'error', error: describeError(e)};
+			if (r.error === 'timed out') timeouts.set(adapter.name, (timeouts.get(adapter.name) ?? 0) + 1);
 		}
 		results.push({operator: adapter.name, label: adapter.label, ms: Date.now() - started, offers: [], ...r});
 		if (r.status !== 'needs_key') await sleep(pauseMs);

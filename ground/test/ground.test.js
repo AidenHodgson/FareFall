@@ -247,6 +247,10 @@ test('Italo: direct trains count, trips with a change never win', () => {
 	assert.equal(change.price, 35);
 	assert.equal(change.partialFare, true);
 	assert.equal(italo.searchBody('MC_', 'RMT', '2027-01-12').departureStation, 'MC_');
+	assert.equal(italo.pollWait(1500), 1500);
+	assert.equal(italo.pollWait(2), 2000);
+	assert.equal(italo.pollWait(1500000), 5000);
+	assert.equal(italo.pollWait(undefined), 1500);
 });
 
 test('Renfe: the price calendar gives a day-low price only when on sale', () => {
@@ -296,7 +300,10 @@ test('MÁV: second-class total for the whole trip', () => {
 	assert.equal(o.durationMin, 156);
 	assert.deepEqual(o.trains, ['860 (BALATON)']);
 	assert.equal(mav.routeToOffer({...route, pricingFailed: true}, 'now').price, null);
-	assert.equal(mav.offerBody('005510009', '008108000', '2027-01-12').startStationCode, '005510009');
+	const intl = mav.offerBody('008108000', '005510009', '2027-01-12');
+	assert.equal(intl.offerkind, '4');
+	assert.equal(intl.passangers[0].customerTypeKey, '44');
+	assert.equal(mav.offerBody('005510009', '004302725', '2027-01-12').offerkind, '1');
 	assert.equal(stationFor({city: 'Vienna'}, 'mav', mav.STATIONS), '008108000');
 });
 

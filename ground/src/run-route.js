@@ -31,6 +31,7 @@ const adapters = pickAdapters(process.env.ONLY);
 
 if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new Error(`START_DATE must be YYYY-MM-DD, got ${startDate}`);
 
+const outDir = path.join(root, 'out');
 const runs = [];
 for (const routeId of routeIds) {
 	const route = JSON.parse(await readFile(path.join(root, 'routes', `${routeId}.json`), 'utf8'));
@@ -50,12 +51,17 @@ for (const routeId of routeIds) {
 		operators: adapters.map((a) => ({name: a.name, label: a.label})),
 		legs,
 	});
+	// Saved after every route, so a run that hits the time limit still leaves
+	// what it found in the download.
+	await save(runs);
 }
 
-const outDir = path.join(root, 'out');
-await mkdir(outDir, {recursive: true});
-await writeFile(path.join(outDir, 'results.json'), JSON.stringify(runs.length === 1 ? runs[0] : runs, null, 2));
 const md = (runs.length > 1 ? buildCoverage(runs) : '') + runs.map(buildMarkdown).join('\n');
 await writeFile(path.join(outDir, 'summary.md'), md);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, md);
 console.log('\n' + md);
+
+async function save(list) {
+	await mkdir(outDir, {recursive: true});
+	await writeFile(path.join(outDir, 'results.json'), JSON.stringify(list.length === 1 ? list[0] : list, null, 2));
+}

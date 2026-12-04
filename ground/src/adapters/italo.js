@@ -89,6 +89,15 @@ export function journeyToOffer(j, checkedAt) {
 	});
 }
 
+// Italo says how long to wait before asking for the result. The number is in
+// milliseconds; anything odd falls back to 1.5 seconds, and we never wait more
+// than 5 seconds between asks.
+export function pollWait(pollAfter) {
+	const ms = Number(pollAfter);
+	if (!Number.isFinite(ms) || ms <= 0) return 1500;
+	return Math.min(5000, Math.max(1000, ms < 50 ? ms * 1000 : ms));
+}
+
 async function search(leg, {date}) {
 	const from = stationFor(leg.from, name, STATIONS);
 	const to = stationFor(leg.to, name, STATIONS);
@@ -112,7 +121,7 @@ async function search(leg, {date}) {
 
 	let status = null;
 	for (let i = 0; i < 8; i++) {
-		await sleep(Math.max(1500, (op.pollAfter ?? 0) * 1000));
+		await sleep(pollWait(op.pollAfter));
 		status = await fetchJson(`${API}/status/${op.operationId}`, {headers: {'Accept': 'application/json', 'Origin': SITE, 'Authorization': `Bearer ${token}`}});
 		if (status?.trips?.length) break;
 	}

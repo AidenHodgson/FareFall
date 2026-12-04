@@ -25,15 +25,23 @@ export const STATIONS = {
 	warsaw: '005103360', warszawa: '005103360',
 };
 
+// Hungarian codes start 0055 (MÁV) or 004 (GYSEV and bus stops).
+export const isHungarian = (code) => /^00(55|4)/.test(String(code));
+
+// MÁV wants a different kind of request when either end is abroad: offer kind
+// 4, trains only, the international adult type and the second-class ticket.
 export function offerBody(from, to, date) {
+	const domestic = isHungarian(from) && isHungarian(to);
 	return {
-		offerkind: '1', startStationCode: from, innerStationsCodes: [], endStationCode: to,
-		modalities: [100, 200, 109],
-		passangers: [{passengerCount: 1, passengerId: 0, customerTypeKey: 'HU_44_025-065', customerDiscountsKeys: []}],
+		offerkind: domestic ? '1' : '4',
+		startStationCode: from, innerStationsCodes: [], endStationCode: to,
+		modalities: domestic ? [100, 200, 109] : [100],
+		passangers: [{passengerCount: 1, passengerId: 0, customerTypeKey: domestic ? 'HU_44_025-065' : '44', customerDiscountsKeys: []}],
 		isOneWayTicket: true, isTravelEndTime: false, isSupplementaryTicketsOnly: false, hasHungaryPass: false,
 		travelStartDate: `${date}T00:00:00+01:00`, travelReturnDate: `${date}T00:00:00+01:00`,
-		selectedServices: [52], selectedSearchServices: ['BUDAPESTI_HELYI_KOZLEKEDESSEL'],
-		eszkozSzamok: [], isOfDetailedSearch: false, isFromTimeTable: false,
+		selectedServices: [domestic ? 52 : 50],
+		selectedSearchServices: domestic ? ['BUDAPESTI_HELYI_KOZLEKEDESSEL'] : [],
+		eszkozSzamok: [], isOfDetailedSearch: !domestic, isFromTimeTable: false,
 	};
 }
 
