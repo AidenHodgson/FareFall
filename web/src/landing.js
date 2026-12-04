@@ -38,8 +38,10 @@ export async function landingPage(env, url, me) {
   // Fares checked this week, from the id range instead of counting rows (a COUNT read the whole
   // week of prices on every visit). Ids only go up, so newest id minus the first id this week is close.
   const week = await env.DB.prepare(
-    `SELECT (SELECT MAX(id) FROM prices) - (SELECT id FROM prices WHERE checked_at >= datetime('now', '-7 days')
-              ORDER BY checked_at LIMIT 1) + 1 AS fares,
+    // Checks this week (ids rise with time) times the fares in a typical recent check: a few dozen
+    // rows read instead of counting every fare.
+    `SELECT CAST(((SELECT MAX(id) FROM checks) - (SELECT id FROM checks INDEXED BY idx_checks_checked WHERE checked_at >= datetime('now', '-7 days')
+              ORDER BY checked_at LIMIT 1) + 1) * (SELECT AVG(json_array_length(fares)) FROM (SELECT fares FROM checks ORDER BY id DESC LIMIT 40)) AS INTEGER) AS fares,
             (SELECT value FROM settings WHERE key = 'signups_open') AS open`
   ).first();
   const feature = sales[0] || fares[0];

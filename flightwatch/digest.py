@@ -29,8 +29,9 @@ def _utc(dt):
 
 def gather(db, user, since):
     runs = db.query(
-        "SELECT COUNT(DISTINCT strftime('%Y-%m-%d %H', checked_at)) AS runs, COUNT(*) AS prices, "
-        "MAX(checked_at) AS last FROM prices WHERE checked_at >= ?", [since])[0]
+        "SELECT COUNT(DISTINCT strftime('%Y-%m-%d %H', checked_at)) AS runs, "
+        "COALESCE(SUM(json_array_length(fares)), 0) AS prices, "
+        "MAX(checked_at) AS last FROM checks INDEXED BY idx_checks_checked WHERE checked_at >= ?", [since])[0]
     sales = db.query(
         """SELECT w.origin, w.destination, a.price, a.depart_date FROM alerts a
            JOIN watches w ON w.id = a.watch_id
@@ -40,7 +41,7 @@ def gather(db, user, since):
         "SELECT DISTINCT origin, destination, cabin FROM watches WHERE user_id = ? AND active = 1", [user["id"]]
     ):
         rows = db.query(
-            """SELECT price, typical, depart_date FROM prices
+            """SELECT price, typical, depart_date FROM price_rows_route
                WHERE origin=? AND destination=? AND cabin=? AND checked_at >= ? AND typical > 0
                ORDER BY (typical - price) * 1.0 / typical DESC LIMIT 1""",
             [w["origin"], w["destination"], w["cabin"], since])

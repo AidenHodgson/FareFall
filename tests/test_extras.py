@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 from flightwatch import extras, main, mailer, outbox, schools
-from tests.test_run import FakeD1
+from tests.test_run import FakeD1, seed_fare
 
 
 class Checker:
@@ -57,8 +57,7 @@ def test_budget_watch_uses_real_fares_and_dedupes():
     db.execute("INSERT INTO budget_watches (user_id, origin, max_price) VALUES (1, 'ATL', 400)")
     dep = (date.today() + timedelta(days=30)).isoformat()
     for dest, price in [("CUN", 350), ("LHR", 700), ("SJU", 390)]:
-        db.execute("INSERT INTO prices (origin,destination,cabin,depart_date,return_date,price) VALUES ('ATL',?,'ECONOMY',?,?,?)",
-                   [dest, dep, dep, price])
+        seed_fare(db, "ATL", dest, dep, dep, price)
     out = extras.budget_matches(db, Checker(999), lambda c: "x")
     assert [d["destination"] for d in out[1]["deals"]] == ["CUN", "SJU"]
     extras.record_budget(db, out[1]["sent"])

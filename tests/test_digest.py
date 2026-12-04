@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from flightwatch import digest
-from tests.test_run import FakeD1
+from tests.test_run import FakeD1, seed_fare
 
 
 def _db():
@@ -11,8 +11,7 @@ def _db():
     db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'DUB')")
     db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'LHR')")
     for dest, price, typ in [("DUB", 719, 983), ("DUB", 800, 983), ("LHR", 776, 640)]:
-        db.execute("INSERT INTO prices (origin,destination,cabin,depart_date,return_date,price,typical,checked_at) "
-                   "VALUES ('ATL', ?, 'ECONOMY', '2027-05-09', '2027-05-17', ?, ?, datetime('now','-1 hours'))", [dest, price, typ])
+        seed_fare(db, "ATL", dest, "2027-05-09", "2027-05-17", price, typ, ago="-1 hours")
     return db
 
 
@@ -50,7 +49,7 @@ def test_not_before_10_or_on_other_days(monkeypatch):
 
 def test_warns_when_no_checks_ran(monkeypatch):
     db = _db()
-    db.execute("DELETE FROM prices")
+    db.execute("DELETE FROM checks")
     sent = _patch(monkeypatch, db, datetime(2026, 12, 2, 10, 15))  # Wednesday
     digest.run()
     assert sent[0][1] == "Seatdip hasn't checked prices lately"

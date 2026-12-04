@@ -51,7 +51,7 @@ function tiers(prices) {
 
 export async function routeCalendar(env, origin, dest, cabin = "ECONOMY") {
   const { results } = await env.DB.prepare(
-    `SELECT depart_date, return_date, MIN(price) AS price FROM prices
+    `SELECT depart_date, return_date, MIN(price) AS price FROM price_rows_route
      WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', '-14 days') AND depart_date >= date('now')
      GROUP BY depart_date ORDER BY depart_date`
   ).bind(origin, dest, cabin).all();
@@ -87,7 +87,7 @@ export async function calendarPage(env, url, me) {
 
   const [{ results: fares }, { results: weekends }, { results: trips }, { results: origins }] = await Promise.all([
     cachedAll(`cal:${origin}:${m}`, 900, env.DB.prepare(
-      `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM prices INDEXED BY idx_prices_origin
+      `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM price_rows_origin
        WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days') AND depart_date BETWEEN ? AND ?
        GROUP BY depart_date, destination`).bind(origin, start, end)),
     env.DB.prepare(
@@ -95,7 +95,7 @@ export async function calendarPage(env, url, me) {
        WHERE origin = ? AND checked_at >= datetime('now', '-7 days') AND depart_date BETWEEN ? AND ?
        GROUP BY depart_date, destination`).bind(origin, start, end).all(),
     me ? env.DB.prepare("SELECT * FROM bookings WHERE user_id = ? AND return_date >= ? AND depart_date <= ?").bind(me.id, start, end).all() : { results: [] },
-    cachedAll("cal-origins", 3600, env.DB.prepare("SELECT DISTINCT origin FROM prices WHERE checked_at >= datetime('now', '-3 days')")),
+    cachedAll("cal-origins", 3600, env.DB.prepare("SELECT DISTINCT origin FROM checks INDEXED BY idx_checks_checked WHERE checked_at >= datetime('now', '-3 days')")),
   ]);
   const byDay = {};
   for (const f of fares) (byDay[f.depart_date] ||= []).push({ ...f, kind: "trip" });
@@ -191,7 +191,7 @@ export async function breakPage(env, url, me, schoolKey, breakKey) {
   const fromQ = (url.searchParams.get("from") || "").toUpperCase();
   const origin = /^[A-Z]{3}$/.test(fromQ) ? fromQ : (me ? await homeOf(env, me.id) : null) || s.home;
   const { results } = await cachedAll(`break:${origin}:${b.start}:${b.end}`, 900, env.DB.prepare(
-    `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM prices INDEXED BY idx_prices_origin
+    `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM price_rows_origin
      WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days')
        AND depart_date >= ? AND return_date <= ? GROUP BY destination ORDER BY price`
   ).bind(origin, addDays(b.start, -1), addDays(b.end, 1)));

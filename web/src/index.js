@@ -390,7 +390,7 @@ async function adminPage(env, url, base, msg) {
             (SELECT COUNT(*) FROM alerts a JOIN watches w ON w.id = a.watch_id WHERE w.user_id = u.id) AS alerts
      FROM users u ORDER BY u.name`
   ).all();
-  const last = await env.DB.prepare("SELECT MAX(checked_at) AS t, COUNT(DISTINCT origin || destination || cabin) AS routes FROM prices WHERE checked_at >= datetime('now', '-1 day')").first();
+  const last = await env.DB.prepare("SELECT MAX(checked_at) AS t, COUNT(DISTINCT origin || destination || cabin) AS routes FROM checks INDEXED BY idx_checks_checked WHERE checked_at >= datetime('now', '-1 day')").first();
   const st = await env.DB.prepare(
     `SELECT (SELECT value FROM settings WHERE key = 'signups_open') AS open,
             (SELECT value || ' (' || updated_at || ' UTC)' FROM settings WHERE key = 'cf_dispatch') AS cf,
@@ -464,7 +464,7 @@ Alerts come from "Seatdip", so add it to your contacts if one lands in spam. Big
 async function watchdog(env) {
   const STALE_HOURS = 6;
   const last = await env.DB.prepare("SELECT MAX(last_full) AS t FROM route_state").first();
-  const lastPrice = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
+  const lastPrice = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM checks").first();
   const newest = [last?.t, lastPrice?.t].filter(Boolean).sort().pop();
   const hours = newest ? (Date.now() - Date.parse(newest.replace(" ", "T") + "Z")) / 3600000 : 999;
   const problems = [];

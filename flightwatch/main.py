@@ -13,7 +13,7 @@ import os
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import airlines, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, trend, window
+from . import airlines, checks, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -25,7 +25,6 @@ MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this un
 # D1's free plan allows 100,000 rows written a day for the whole Cloudflare account (Basecamp shares it).
 # The checker stops for the day once it has written this many, leaving the rest for the site and Basecamp.
 WRITE_BUDGET = int(os.environ.get("WRITE_BUDGET") or 60000)
-RESAVE_HOURS = 12         # an unchanged fare is saved again only after this long (D1 write limit)
 SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
 
 
@@ -56,13 +55,8 @@ def route_key(w, slot=None):
 
 
 def route_history(db, origin, destination, cabin):
-    rows = db.query(
-        """SELECT price, date(checked_at) AS day FROM prices
-           WHERE origin=? AND destination=? AND cabin=?
-             AND checked_at >= datetime('now', ?)""",
-        [origin, destination, cabin, f"-{HISTORY_DAYS} days"],
-    )
-    return [r["price"] for r in rows], len({r["day"] for r in rows})
+    rows = checks.route_fares(db, origin, destination, cabin, f"-{HISTORY_DAYS} days")
+    return [r["price"] for r in rows], len({(r["checked_at"] or "")[:10] for r in rows})
 
 
 def save_trend(db, origin, dest, cabin, results):
@@ -185,7 +179,7 @@ def home_low(db, route_low, origin, dest, cabin):
     if (origin, dest, cabin) in route_low:
         return route_low[(origin, dest, cabin)]
     rows = db.query(
-        """SELECT MIN(price) AS low FROM prices WHERE origin=? AND destination=? AND cabin=?
+        """SELECT MIN(low) AS low FROM checks INDEXED BY idx_checks_route WHERE origin=? AND destination=? AND cabin=?
            AND checked_at >= datetime('now', '-12 hours')""", [origin, dest, cabin])
     route_low[(origin, dest, cabin)] = rows[0]["low"] if rows else None
     return route_low[(origin, dest, cabin)]
@@ -343,7 +337,7 @@ def run(test=False, dry_run=False):
 
         # One search per departure date, shared by everyone watching this route,
         # plus the first day of each school break for people who set a school
-        results, rows = [], []
+        results, fares = [], []
         plan = [(d, nights) for d in sample_departures(months, every_days=every)]
         school_keys = {w.get("user_school") for w in ws if w.get("user_school")}
         plan += [x for x in schools.break_departures(school_keys, months, nights) if x not in plan]
@@ -358,37 +352,13 @@ def run(test=False, dry_run=False):
             for o in opts:  # cheapest fare that includes each airline
                 for a in set(o["airlines"]):
                     per_airline[a] = min(per_airline.get(a, o["price"]), o["price"])
-            rows.append([origin, dest, cabin, depart.isoformat(), ret.isoformat(), r["price"],
-                         r.get("typical"), r.get("range_low"), r.get("range_high"),
-                         ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
-                         opts[0]["stops"] if opts else None,
-                         json.dumps(per_airline, separators=(",", ":")) if per_airline else None])
-        # Skip fares that haven't changed since a copy saved in the last 12 hours. D1's free plan
-        # allows 100,000 rows written a day for the whole account and every prices row costs 5
-        # (the row plus 4 indexes); over half of each day's checks found the same price. A trip
-        # still gets a fresh row at least every 12 hours, inside the board's 24 hour window.
-        if rows:
-            last = {}
-            for p in db.query(
-                    """SELECT depart_date, return_date, price, typical, airline_prices FROM prices
-                       INDEXED BY idx_prices_route
-                       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', ?)
-                       ORDER BY checked_at""",
-                    [origin, dest, cabin, f"-{RESAVE_HOURS} hours"]):
-                last[(p["depart_date"], p["return_date"])] = (p["price"], p["typical"], p["airline_prices"])
-            fresh = [r for r in rows if last.get((r[3], r[4])) != (r[5], r[6], r[11])]
-            if len(fresh) < len(rows):
-                log.info("%s-%s: %d of %d fares unchanged, not saved again", origin, dest, len(rows) - len(fresh), len(rows))
-            rows = fresh
-        # One database call per route instead of one per fare (Cloudflare limits API calls)
-        for i in range(0, len(rows), 8):  # D1 allows 100 bound values per statement
-            chunk = rows[i:i + 8]
-            db.execute(
-                """INSERT INTO prices (origin, destination, cabin, depart_date, return_date, price,
-                                       typical, range_low, range_high, airline, stops, airline_prices)
-                   VALUES """ + ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(chunk)),
-                [v for row in chunk for v in row],
-            )
+            fares.append(checks.fare(depart.isoformat(), ret.isoformat(), r["price"],
+                                     r.get("typical"), r.get("range_low"), r.get("range_high"),
+                                     ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
+                                     opts[0]["stops"] if opts else None, per_airline))
+        # The whole check is one row (about 5 rows written with its indexes, whatever the number of
+        # dates). D1's free plan allows 100,000 rows written a day for the account; see checks.py.
+        checks.save(db, origin, dest, cabin, fares)
         save_trend(db, origin, dest, cabin, results)
         try:
             extras.log_deals(db, origin, dest, cabin, results)
@@ -476,8 +446,8 @@ def run(test=False, dry_run=False):
     except Exception as e:
         log.warning("could not update the GitHub issue: %s", e)
 
-    # Keep the database small: old prices aren't used for "normal" anymore
-    db.execute("DELETE FROM prices WHERE checked_at < datetime('now', '-120 days')")
+    # Keep the database small: old checks aren't used for "normal" anymore
+    db.execute("DELETE FROM checks WHERE checked_at < datetime('now', '-120 days')")
     if not dry_run:
         record_writes(db)
     if failed:

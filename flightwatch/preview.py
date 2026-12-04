@@ -26,16 +26,16 @@ def admin(db):
 
 def sample_deals(db, n=2):
     """The biggest discounts right now, shaped like real sale alerts."""
-    last = db.query("SELECT MAX(checked_at) AS t FROM prices")[0]["t"]
+    last = db.query("SELECT MAX(checked_at) AS t FROM checks")[0]["t"]
     rows = db.query(
-        """SELECT * FROM prices WHERE checked_at >= datetime(?, '-12 hours') AND typical > 0
+        """SELECT * FROM price_rows_recent WHERE checked_at >= datetime(?, '-12 hours') AND typical > 0
            ORDER BY (typical - price) * 1.0 / typical DESC LIMIT 40""", [last])
     picked, seen = [], set()
     for r in rows:
         if r["destination"] in seen:
             continue
         seen.add(r["destination"])
-        same = db.query("""SELECT * FROM prices WHERE origin=? AND destination=? AND cabin=?
+        same = db.query("""SELECT * FROM price_rows_route WHERE origin=? AND destination=? AND cabin=?
                            AND checked_at >= datetime(?, '-12 hours') ORDER BY price""",
                         [r["origin"], r["destination"], r["cabin"], last])
         cheap = [x for x in same if x["typical"] and x["price"] <= x["typical"] * 0.85][:4] or same[:1]

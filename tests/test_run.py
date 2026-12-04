@@ -19,6 +19,13 @@ class FakeD1:
     execute = query
 
 
+def seed_fare(db, origin, dest, depart, ret, price, typical=None, ago="-0 hours", cabin="ECONOMY"):
+    """One saved check holding one fare, as the checker would store it."""
+    import json
+    db.execute("INSERT INTO checks (origin, destination, cabin, checked_at, low, fares) VALUES (?, ?, ?, datetime('now', ?), ?, ?)",
+               [origin, dest, cabin, ago, price, json.dumps([[depart, ret, price, typical, None, None, None, None, None]])])
+
+
 class FakeChecker:
     def __init__(self, price, typical=None, range_low=None):
         self.price, self.typical, self.range_low = price, typical, range_low
@@ -32,9 +39,7 @@ def test_run_sends_deal_once(monkeypatch):
     db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
     db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'FCO')")
     for i in range(20):
-        db.execute("INSERT INTO prices (origin,destination,cabin,depart_date,return_date,price,checked_at) "
-                   "VALUES ('ATL','FCO','ECONOMY','2027-01-01','2027-01-08',900, datetime('now', ?))",
-                   [f"-{i % 4} days"])
+        seed_fare(db, "ATL", "FCO", "2027-01-01", "2027-01-08", 900, ago=f"-{i % 4} days")
     sent = []
     monkeypatch.setattr(main, "D1", lambda: db)
     monkeypatch.setattr(main.mailer, "send", lambda *a: sent.append(a))
@@ -335,28 +340,25 @@ def test_nearby_not_sent_when_home_is_almost_as_cheap(monkeypatch):
     assert len(sent) == 1 and "Atlanta to Seoul: $1,000" in sent[0][3] and "Nashville" not in sent[0][3]
 
 
-def test_unchanged_fares_are_not_saved_again(monkeypatch):
+def test_each_route_check_is_one_row(monkeypatch):
     db = FakeD1()
     db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
     db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'FCO')")
     monkeypatch.setattr(main, "D1", lambda: db)
     monkeypatch.setattr(main.mailer, "send", lambda *a: None)
-    count = lambda: db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"]
-
+    monkeypatch.setenv("RADAR", "0")
+    monkeypatch.setenv("EXTRAS", "0")
     monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(880, typical=900))
     main.run()
-    first = count()
-    assert first > 0
-    main.run()
-    assert count() == first  # same fares within 12 hours: nothing new written
-
-    db.execute("UPDATE prices SET checked_at = datetime('now', '-13 hours')")
-    main.run()
-    assert count() == 2 * first  # older than 12 hours: saved again so the board stays fresh
-
-    monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(840, typical=900))
-    main.run()
-    assert count() == 3 * first  # a changed price is always saved
+    rows = db.query("SELECT origin, destination, low, fares FROM checks")
+    assert len(rows) == 1  # one row for the whole check, not one per date
+    import json
+    fares = json.loads(rows[0]["fares"])
+    assert len(fares) > 1 and rows[0]["low"] == 880
+    assert all(f[2] == 880 and f[3] == 900 for f in fares)
+    # the views still show one row per fare with the old column names
+    view = db.query("SELECT depart_date, return_date, price, typical FROM price_rows WHERE destination = 'FCO'")
+    assert len(view) == len(fares) and view[0]["price"] == 880
 
 
 def test_write_budget_stops_checks(monkeypatch):
@@ -365,7 +367,7 @@ def test_write_budget_stops_checks(monkeypatch):
 
         def query(self, sql, params=None):
             out = FakeD1.query(self, sql, params)
-            if "INSERT INTO prices" in sql:  # count only fares, so setup writes don't matter
+            if "INSERT INTO checks" in sql:  # count only saved checks, so setup writes don't matter
                 self.rows_written += 40
             return out
         execute = query
@@ -380,16 +382,16 @@ def test_write_budget_stops_checks(monkeypatch):
     monkeypatch.setattr(main, "WRITE_BUDGET", 100)
     monkeypatch.setenv("RADAR", "0")
     monkeypatch.setenv("EXTRAS", "0")
-    routes = lambda: db.query("SELECT COUNT(DISTINCT destination) AS n FROM prices")[0]["n"]
+    routes = lambda: db.query("SELECT COUNT(DISTINCT destination) AS n FROM checks")[0]["n"]
 
     main.run()
     assert 0 < routes() < 4  # stopped partway once the budget was used
     assert main.writes_today(db) >= 100
 
-    before = db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"]
+    before = db.query("SELECT COUNT(*) AS n FROM checks")[0]["n"]
     monkeypatch.setenv("FORCE_CHECK", "1")
     main.run()
-    assert db.query("SELECT COUNT(*) AS n FROM prices")[0]["n"] == before  # budget spent: skipped
+    assert db.query("SELECT COUNT(*) AS n FROM checks")[0]["n"] == before  # budget spent: skipped
 
 
 def test_writes_today_reads_float_text():

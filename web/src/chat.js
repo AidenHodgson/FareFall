@@ -108,7 +108,7 @@ async function runTool(env, me, name, input) {
     if (input.destination) { where += " AND destination = ?"; args.push(up(input.destination)); }
     if (input.max_price) { where += " AND price <= ?"; args.push(Math.round(input.max_price)); }
     if (input.month && /^\d{4}-\d{2}$/.test(input.month)) { where += " AND substr(depart_date, 1, 7) = ?"; args.push(input.month); }
-    const { results } = await env.DB.prepare(`SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM prices WHERE ${where} GROUP BY destination ORDER BY price LIMIT 40`).bind(...args).all();
+    const { results } = await env.DB.prepare(`SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM price_rows_origin WHERE ${where} GROUP BY destination ORDER BY price LIMIT 40`).bind(...args).all();
     return results.filter((r) => !input.region || regionOf(r.destination) === input.region).slice(0, 15)
       .map((r) => ({ to: `${CITY[r.destination] || r.destination} (${r.destination})`, price: r.price, usually: r.typical, leave: r.depart_date, back: r.return_date,
         airline: r.airline ? r.airline.split(",").map(airlineName).join(" + ") : null, page: `/r/${o}-${r.destination}` }));

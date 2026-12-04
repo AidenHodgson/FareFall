@@ -1,6 +1,7 @@
 // The fares board: best current fare per route, from the latest price check.
 import { CITY, MIN_SAVINGS, SALE_DROP, airlineName, regionOf } from "./data.js";
 import { esc, money, niceDate } from "./ui.js";
+import { latestPerFare, unpackChecks } from "./checks.js";
 
 export function flightsUrl(o, d, dep, ret) {
   return `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${dep} through ${ret}`)}`;
@@ -30,7 +31,7 @@ export async function latestRows(env) {
     boardMem = { at: now, data: snap.data };
     return snap.data;
   }
-  const last = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM prices").first();
+  const last = await env.DB.prepare("SELECT MAX(checked_at) AS t FROM checks").first();
   const day = new Date().toISOString().slice(0, 10);
   const data = snap?.data && snap.day === day && snap.data.checkedAt === (last?.t || null)
     ? snap.data
@@ -42,15 +43,13 @@ export async function latestRows(env) {
 
 async function buildBoard(env, lastT) {
   if (!lastT) return { rows: [], checkedAt: null };
+  // Every check from the last day (one row read each), unpacked here, newest copy of each fare kept.
   const { results } = await env.DB.prepare(
-    `SELECT p.origin, p.destination, p.cabin, p.depart_date, p.return_date, p.price, p.typical, p.range_low,
-            p.range_high, p.airline, p.stops, p.airline_prices, p.checked_at
-     FROM prices p
-     JOIN (SELECT MAX(id) AS id FROM prices INDEXED BY idx_prices_checked -- else SQLite walks the whole table
-           WHERE checked_at >= datetime(?, '-${FRESH_HOURS} hours') AND depart_date > date('now')
-           GROUP BY origin, destination, cabin, depart_date, return_date) x ON x.id = p.id`
+    `SELECT id, origin, destination, cabin, checked_at, fares FROM checks INDEXED BY idx_checks_checked
+     WHERE checked_at >= datetime(?, '-${FRESH_HOURS} hours') ORDER BY id`
   ).bind(lastT).all();
-  return { rows: results, checkedAt: lastT };
+  const today = new Date().toISOString().slice(0, 10);
+  return { rows: latestPerFare(unpackChecks(results), { after: today }), checkedAt: lastT };
 }
 
 /**

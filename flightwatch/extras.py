@@ -11,7 +11,7 @@ import json
 import logging
 from datetime import date, timedelta
 
-from . import airlines
+from . import airlines, checks
 
 log = logging.getLogger("flightwatch.extras")
 
@@ -171,11 +171,13 @@ def budget_matches(db, checker, region_of, today=None):
         return {}
     origins = sorted({w["origin"] for w in watches})
     marks = ",".join("?" * len(origins))
-    real = db.query(
-        f"""SELECT origin, destination, depart_date, return_date, MIN(price) AS price, typical
-            FROM prices INDEXED BY idx_prices_origin WHERE origin IN ({marks}) AND cabin = 'ECONOMY'
-            AND checked_at >= datetime('now', '-12 hours')
-            GROUP BY origin, destination, depart_date""", origins)
+    # Cheapest saved fare per origin, destination and departure date in the last 12 hours
+    cheapest = {}
+    for f in checks.origin_fares(db, origins, "ECONOMY", "-12 hours"):
+        key = (f["origin"], f["destination"], f["depart_date"])
+        if key not in cheapest or f["price"] < cheapest[key]["price"]:
+            cheapest[key] = {k: f[k] for k in ("origin", "destination", "depart_date", "return_date", "price", "typical")}
+    real = list(cheapest.values())
     # A few Explore leads that look cheap and haven't had a real search lately
     seen = {(r["origin"], r["destination"]) for r in real}
     leads = db.query(
@@ -198,11 +200,9 @@ def budget_matches(db, checker, region_of, today=None):
             continue
         ret = dep + timedelta(days=lead["nights"])
         opts = r.get("options") or []
-        db.execute("""INSERT INTO prices (origin, destination, cabin, depart_date, return_date, price, typical, range_low, range_high, airline, stops)
-                      VALUES (?, ?, 'ECONOMY', ?, ?, ?, ?, ?, ?, ?, ?)""",
-                   [lead["origin"], lead["destination"], dep.isoformat(), ret.isoformat(), r["price"], r.get("typical"),
-                    r.get("range_low"), r.get("range_high"),
-                    ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None, opts[0]["stops"] if opts else None])
+        checks.save(db, lead["origin"], lead["destination"], "ECONOMY", [checks.fare(
+            dep.isoformat(), ret.isoformat(), r["price"], r.get("typical"), r.get("range_low"), r.get("range_high"),
+            ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None, opts[0]["stops"] if opts else None)])
         real.append({"origin": lead["origin"], "destination": lead["destination"], "depart_date": dep.isoformat(),
                      "return_date": ret.isoformat(), "price": r["price"], "typical": r.get("typical")})
 

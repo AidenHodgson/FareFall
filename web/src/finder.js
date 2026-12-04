@@ -71,7 +71,7 @@ export async function findTrips(env, p) {
   const marks = [...months].map(() => "?").join(",");
   const [{ results: real }, { results: rough }, { results: clim }] = await Promise.all([
     env.DB.prepare(
-      `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM prices INDEXED BY idx_prices_origin
+      `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, airline FROM price_rows_origin
        WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-3 days')
          AND depart_date >= ? AND return_date <= ? AND julianday(return_date) - julianday(depart_date) BETWEEN ? AND ?
        GROUP BY destination`).bind(p.from, p.start, p.end, lo - 1, hi + 2).all(),

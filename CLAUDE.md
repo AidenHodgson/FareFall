@@ -22,7 +22,7 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 | `flightwatch/` | Python price checker (runs in GitHub Actions). `main.py` is the entry; `search.py` uses the `fli` Google Flights scraper; `deals.py` decides sales; `radar.py` is the Explore scan; `mailer.py`/`outbox.py` send email |
 | `tests/` | pytest suite for the checker |
 | `web/` | Cloudflare Worker `seatdip`: website, admin page, `/api/v1` for the app, `/chat`, MCP connector (`mcp.js`, `oauth.js`) |
-| `ground/` | Europe ground planner prototype (Node). `src/adapters/` has one file per rail operator (`db.js`, `trenitalia.js`, `sbb.js`), all returning the same offer shape; `pricer.js` asks each in turn; `run-route.js` prices a route file from `routes/`. Tests: `cd ground && npm test` |
+| `ground/` | Europe ground planner prototype (Node). `src/adapters/` has one file per rail operator (`db.js`, `trenitalia.js`, `sbb.js`, `oebb.js`), all returning the same offer shape; `pricer.js` asks each in turn; `run-route.js` prices a route file from `routes/`. Tests: `cd ground && npm test` |
 | `web/redirect/` | Tiny Worker that forwards the old flightwatch and farefall workers.dev addresses |
 | `app/` | Expo SDK 58 iPhone app (Expo Router, routes in `app/src/app/`). Read `app/AGENTS.md` before touching it |
 | `schema.sql`, `migrations/` | D1 schema. Changes are applied by hand (see below) |
@@ -84,7 +84,7 @@ Then update `schema.sql` so it matches, and add a file in `migrations/` for anyt
 
 - A Worker cron starts `check.yml` at 5 past every hour; GitHub's own every-3-hours schedule is a backup.
   A run skips itself if one started in the last 40 minutes.
-- Query D1 for freshness: `MAX(checked_at)` in `prices`, `MAX(last_full)` in `route_state`, and the
+- Query D1 for freshness: `MAX(checked_at)` in `checks`, `MAX(last_full)` in `route_state`, and the
   `settings` rows `check_started`, `cf_dispatch`, `watchdog`.
 - Action runs and logs: use `env -u GH_TOKEN gh run list -R AidenHodgson/SeatDip ...` (the default
   `GH_TOKEN` conflicts). Logs come as a zip: `curl -sL .../actions/runs/<id>/logs -o logs.zip`.
@@ -128,14 +128,22 @@ the first block; SBB waits for the `OJP_FARE_API_KEY` secret.
 - **D1's free plan allows 5 million rows read a day for the whole Cloudflare account** (Basecamp's database
   shares it). Going over blocks every read until midnight UTC; it happened Dec 1, 2026. The board
   (`latestRows`) is cached in KV `CACHE_KV`; other heavy page queries go through `cachedAll` in
-  `web/src/cache.js`. Any new `prices` query needs a time window on an index (`idx_prices_origin`,
-  `idx_prices_dest`, `idx_prices_checked`, or the route index), pinned with `INDEXED BY` when SQLite
-  might pick the route index for a GROUP BY. Check a new query's cost with the D1 tool's `meta.rows_read`.
+  `web/src/cache.js`. Check a new query's cost with the D1 tool's `meta.rows_read`.
 - **D1's free plan also allows 100,000 rows written a day for the account** (shared with Basecamp). Each
-  index adds a written row, so one `prices` insert costs 5. Writes were blocked Dec 3, 2026 at 3:51pm ET.
-  The checker now skips a fare that matches a copy saved in the last 12 hours (`RESAVE_HOURS`) and
-  re-checks a route at most every 3 hours (`MIN_HOURS_BETWEEN`). It also counts the rows it writes per UTC day (`settings` key `writes:YYYY-MM-DD`) and stops checking once it reaches `WRITE_BUDGET` (60,000, or the `WRITE_BUDGET` env), leaving the rest for the site and Basecamp. Think twice before adding an index to a
-  table that gets lots of inserts (`prices`, `radar`, `explore`), and check `meta.rows_written`.
+  index adds a written row. Writes were blocked Dec 3, 2026 at 3:51pm ET, so since Dec 4 fares are saved
+  **one row per route check** in `checks` (`fares` is a JSON list of `[depart_date, return_date, price,
+  typical, range_low, range_high, airline, stops, {airline: price}]`): about 5 rows written per check
+  instead of ~85. `prices` (one row per fare) is legacy and no longer written; drop it once nothing needs it.
+  - Reading fares: SQL that wants one row per fare uses a `price_rows_*` view (same columns as old `prices`),
+    each pinned to one index: `price_rows_route` (origin+destination+cabin+time), `price_rows_origin`,
+    `price_rows_dest`, `price_rows_recent` (time only), `price_rows` (unpinned). Always give a `checked_at`
+    window. Busy paths (the board, the route page, the checker's history) read `checks` rows and unpack
+    them in code (`web/src/checks.js`, `flightwatch/checks.py`): one row read per check, not per fare.
+    `checks.low` holds each check's cheapest fare for cheap daily-low queries.
+  - The checker still re-checks a route at most every 3 hours (`MIN_HOURS_BETWEEN`) and counts rows written
+    per UTC day (`settings` key `writes:YYYY-MM-DD`), stopping at `WRITE_BUDGET` (60,000, or the env).
+  - Think twice before adding an index to a table that gets lots of inserts (`checks`, `radar`, `explore`),
+    and check `meta.rows_written`.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
   uses several cron times plus once-per-day logic in the script (see `digest.yml`).
 - `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.

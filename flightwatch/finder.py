@@ -9,7 +9,7 @@ import logging
 import os
 from datetime import date
 
-from . import mailer
+from . import checks, mailer
 from .db import D1
 from .search import PriceChecker
 
@@ -32,10 +32,9 @@ def run(db, checker=None, limit=JOBS_PER_RUN):
             opts = r.get("options") or []
             airline = ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None
             ret = date.fromordinal(dep.toordinal() + j["nights"])
-            db.execute("""INSERT INTO prices (origin, destination, cabin, depart_date, return_date, price, typical, range_low, range_high, airline, stops)
-                          VALUES (?, ?, 'ECONOMY', ?, ?, ?, ?, ?, ?, ?, ?)""",
-                       [j["origin"], j["destination"], dep.isoformat(), ret.isoformat(), r["price"], r.get("typical"),
-                        r.get("range_low"), r.get("range_high"), airline, opts[0]["stops"] if opts else None])
+            checks.save(db, j["origin"], j["destination"], "ECONOMY", [checks.fare(
+                dep.isoformat(), ret.isoformat(), r["price"], r.get("typical"), r.get("range_low"), r.get("range_high"),
+                airline, opts[0]["stops"] if opts else None)])
             db.execute("UPDATE finder_jobs SET done = 1, price = ?, typical = ?, airline = ? WHERE id = ?",
                        [r["price"], r.get("typical"), airline, j["id"]])
         else:

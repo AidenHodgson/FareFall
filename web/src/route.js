@@ -6,32 +6,35 @@ import { basicEconomyNote, bookOrWait, trueCost } from "./cost.js";
 import { SHARE_SCRIPT, shareButton } from "./share.js";
 import { nightlyStay } from "./stays.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
+import { latestPerFare, unpackChecks } from "./checks.js";
+
+const nightsOf = (r) => Math.round((Date.parse(r.return_date) - Date.parse(r.depart_date)) / 86400000);
 
 export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   const cabin = "ECONOMY";
   const airline = AIRLINE_CODES.has(url.searchParams.get("airline")) ? url.searchParams.get("airline") : "";
-  const last = await env.DB.prepare(
-    `SELECT checked_at AS t, CAST(julianday(return_date) - julianday(depart_date) AS INTEGER) AS nights FROM prices
+  const lastCheck = await env.DB.prepare(
+    `SELECT checked_at, fares FROM checks INDEXED BY idx_checks_route
      WHERE origin = ? AND destination = ? AND cabin = ? ORDER BY checked_at DESC LIMIT 1`
   ).bind(origin, dest, cabin).first();
+  const lastFare = lastCheck ? unpackChecks([lastCheck])[0] : null;
+  const last = lastFare ? { t: lastCheck.checked_at, nights: nightsOf(lastFare) } : null;
   if (!last?.t) {
     return page("Route not found", `<h1>No fares yet</h1><p class="lede">Seatdip isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
-  const { results: rows } = await env.DB.prepare(
-    // Newest saved fare for each departure date. The checker skips re-saving a fare that hasn't
-    // changed (D1 write limit), so the latest check alone no longer holds every date.
-    `SELECT p.* FROM prices p JOIN (
-       SELECT MAX(id) AS id FROM prices INDEXED BY idx_prices_route
-       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-24 hours')
-         AND CAST(julianday(return_date) - julianday(depart_date) AS INTEGER) = ?
-       GROUP BY depart_date) l ON p.id = l.id
-     ORDER BY p.depart_date`
-  ).bind(origin, dest, cabin, last.t, last.nights).all();
+  // Newest saved fare for each departure date over the last day of checks, for the trip length
+  // of the latest check (one row read per check; see checks.js).
+  const { results: recentChecks } = await env.DB.prepare(
+    `SELECT id, origin, destination, cabin, checked_at, fares FROM checks INDEXED BY idx_checks_route
+     WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-24 hours') ORDER BY id`
+  ).bind(origin, dest, cabin, last.t).all();
+  const rows = latestPerFare(unpackChecks(recentChecks).filter((r) => nightsOf(r) === last.nights))
+    .sort((a, b) => a.depart_date.localeCompare(b.depart_date));
   const trendRow = await env.DB.prepare(
     "SELECT * FROM route_trends WHERE origin = ? AND destination = ? AND cabin = ?"
   ).bind(origin, dest, cabin).first();
   const { results: daily } = await env.DB.prepare(
-    `SELECT date(checked_at) AS day, MIN(price) AS low FROM prices
+    `SELECT date(checked_at) AS day, MIN(low) AS low FROM checks INDEXED BY idx_checks_route
      WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', '-60 days')
      GROUP BY day ORDER BY day`
   ).bind(origin, dest, cabin).all();
