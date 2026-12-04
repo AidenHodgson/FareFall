@@ -52,6 +52,55 @@ export function firstTripBlock(xml) {
 	return m ? m[0] : null;
 }
 
+const DAY_PASS = '2361'; // NOVA sometimes offers a day pass instead; left out
+
+// NOVA answers with one or more tickets that together cover the trip (each for a part,
+// FromLegIdRef to ToLegIdRef). The price is their sum in second class.
+export function parseTripFare(xml) {
+	const parts = new Set();
+	let total = 0;
+	let currency = 'CHF';
+	let found = false;
+	const results = [...xml.matchAll(/<(?:\w+:)?TripFareResult(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?TripFareResult>/g)].map((m) => m[1]);
+	for (const res of results) {
+		const part = `${tagText(res, 'FromLegIdRef')}-${tagText(res, 'ToLegIdRef')}`;
+		for (const m of res.matchAll(/<(?:\w+:)?FareProduct(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?FareProduct>/g)) {
+			const fp = m[1];
+			if (tagText(fp, 'FareProductId') === DAY_PASS) continue;
+			if ((tagText(fp, 'FareClass') ?? '').startsWith('first')) continue;
+			const price = Number(tagText(fp, 'Price'));
+			if (!Number.isFinite(price) || price <= 0 || parts.has(part)) continue;
+			parts.add(part);
+			total += price;
+			currency = tagText(fp, 'Currency') ?? currency;
+			found = true;
+		}
+	}
+	return found ? {amount: Math.round(total * 100) / 100, currency, tickets: parts.size} : null;
+}
+
+// NOVA prices commercial stops, so each platform-level stop in the trip's timed legs is
+// swapped for its parent station (as SBB's reference client does). The trip also gets the
+// answer's namespace declarations, so it still means the same once copied into a request.
+export function tripForFare(deliveryXml, tripXml) {
+	const parent = new Map();
+	for (const m of deliveryXml.matchAll(/<(?:\w+:)?StopPoint(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?StopPoint>/g)) {
+		const ref = tagText(m[1], 'StopPointRef');
+		const up = tagText(m[1], 'ParentRef');
+		if (ref && up) parent.set(ref, up);
+	}
+	let trip = tripXml.replace(/<((?:\w+:)?TimedLeg)(\s[^>]*)?>[\s\S]*?<\/\1>/g, (leg) =>
+		leg.replace(/(<(?:\w+:)?StopPointRef>)([^<]+)(<\/(?:\w+:)?StopPointRef>)/g, (all, open, ref, close) =>
+			parent.has(ref.trim()) ? `${open}${parent.get(ref.trim())}${close}` : all));
+	const root = deliveryXml.match(/<(?:\w+:)?OJP\s[^>]*>/);
+	const decls = root ? [...root[0].matchAll(/\sxmlns(?::\w+)?="[^"]*"/g)].map((d) => d[0]).join('') : '';
+	trip = trip.replace(/^<((?:\w+:)?Trip)(\s[^>]*)?>/, (open, tag, attrs = '') => {
+		const missing = decls.split(/(?=\sxmlns)/).filter((d) => d && !attrs.includes(d.trim().split('=')[0])).join('');
+		return `<${tag}${attrs}${missing}>`;
+	});
+	return trip;
+}
+
 export function parseFare(xml) {
 	const prices = [];
 	const re = /<(?:\w+:)?FareProduct(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?FareProduct>/g;
@@ -155,22 +204,28 @@ export async function priceLeg(leg, {date}) {
         <Params><NumberOfResults>1</NumberOfResults><UseRealtimeData>none</UseRealtimeData></Params>
       </OJPTripRequest>`));
 	const trip = firstTripBlock(tripXml);
+	const fareTrip = trip ? tripForFare(tripXml, trip) : null;
 	if (!trip) return {status: 'no_price', note: 'SBB found no trip', matched: {from: from.name, to: to.name}, offers: []};
 
 	let fareXml;
 	try {
+		// Params come first, and the service needs EntitlementProducts present (empty = full fare).
 		fareXml = await ojp(envelope(`<OJPFareRequest>
         <siri:RequestTimestamp>{{now}}</siri:RequestTimestamp>
-        <TripFareRequest>${trip}</TripFareRequest>
-        <Params><FareAuthorityFilter>ch:1:NOVA</FareAuthorityFilter><TravelClass>second</TravelClass></Params>
+        <Params><FareAuthorityFilter>ch:1:NOVA</FareAuthorityFilter><PassengerCategory>Adult</PassengerCategory><FareClass>secondClass</FareClass><Traveller><Age>30</Age><EntitlementProducts/></Traveller></Params>
+        <TripFareRequest>${fareTrip}</TripFareRequest>
       </OJPFareRequest>`), fareUrl(), fareKey());
 	} catch (e) {
 		if (e.status === 401 || e.status === 403) {
 			return {status: 'needs_key', note: `the OJP_FARE_API_KEY key isn't subscribed to OJP Fare (HTTP ${e.status})`, matched: {from: from.name, to: to.name}, offers: []};
 		}
+		if (process.env.RAW) {
+			return {status: 'error', error: e.message, matched: {from: from.name, to: to.name}, offers: [], raw: {fareTrip: fareTrip.slice(0, 4000)}};
+		}
 		throw e;
 	}
-	const fares = parseFare(fareXml);
+	const total = parseTripFare(fareXml);
+	const fares = total ? [total] : parseFare(fareXml);
 	const checkedAt = new Date().toISOString();
 	const depart = tagText(trip, 'StartTime') ?? tagText(trip, 'TimetabledTime');
 	const arrive = tagText(trip, 'EndTime');

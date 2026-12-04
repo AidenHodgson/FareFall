@@ -4,7 +4,7 @@ import {addDays, parseDuration, minutesBetween} from '../src/util.js';
 import {makeOffer, bestOffer, normCurrency} from '../src/offer.js';
 import {journeyToOffer} from '../src/adapters/db.js';
 import {solutionToOffer, solutionsBody} from '../src/adapters/trenitalia.js';
-import {tagText, firstTripBlock, parseFare, parseStops, pickStop} from '../src/adapters/sbb.js';
+import {tagText, firstTripBlock, parseFare, parseStops, pickStop, parseTripFare, tripForFare} from '../src/adapters/sbb.js';
 import {pickAdapters, priceLeg, servesLeg} from '../src/pricer.js';
 import {pickStation, connectionToOffer, trainName, isRefusal} from '../src/adapters/oebb.js';
 import {cell, buildMarkdown, money} from '../src/report.js';
@@ -163,4 +163,27 @@ test('operators are only asked about legs in countries they sell', () => {
 	assert.equal(servesLeg(sbb, vaduzLucerne), true);
 	assert.equal(servesLeg(oebb, vaduzLucerne), true);
 	assert.equal(servesLeg(sbb, {from: {}, to: {}}), true);
+});
+
+test('SBB fare answer adds up the tickets for each part, second class only', () => {
+	const xml = `<OJP><TripFareResult><FromLegIdRef>1</FromLegIdRef><ToLegIdRef>2</ToLegIdRef>
+		<FareProduct><FareProductId>1</FareProductId><Price>44.00</Price><Currency>CHF</Currency><FareClass>secondClass</FareClass></FareProduct>
+		<FareProduct><FareProductId>2</FareProductId><Price>78.00</Price><Currency>CHF</Currency><FareClass>firstClass</FareClass></FareProduct>
+		<FareProduct><FareProductId>2361</FareProductId><Price>30.00</Price><Currency>CHF</Currency><FareClass>secondClass</FareClass></FareProduct>
+	</TripFareResult><TripFareResult><FromLegIdRef>3</FromLegIdRef><ToLegIdRef>3</ToLegIdRef>
+		<FareProduct><FareProductId>7</FareProductId><Price>3.50</Price><Currency>CHF</Currency><FareClass>secondClass</FareClass></FareProduct>
+	</TripFareResult></OJP>`;
+	assert.deepEqual(parseTripFare(xml), {amount: 47.5, currency: 'CHF', tickets: 2});
+	assert.equal(parseTripFare('<OJP/>'), null);
+});
+
+test('SBB trip sent for a fare uses parent stations and keeps its namespaces', () => {
+	const delivery = `<OJP xmlns="http://www.vdv.de/ojp" xmlns:siri="http://www.siri.org.uk/siri" version="2.0"><Places>
+		<StopPoint><siri:StopPointRef>ch:1:sloid:5000:1</siri:StopPointRef><ParentRef>ch:1:sloid:5000</ParentRef></StopPoint></Places>
+		<TripResult><Trip><TimedLeg><LegBoard><siri:StopPointRef>ch:1:sloid:5000:1</siri:StopPointRef></LegBoard></TimedLeg>
+		<TransferLeg><LegStart><siri:StopPointRef>ch:1:sloid:5000:1</siri:StopPointRef></LegStart></TransferLeg></Trip></TripResult></OJP>`;
+	const out = tripForFare(delivery, firstTripBlock(delivery));
+	assert.match(out, /^<Trip xmlns="http:\/\/www.vdv.de\/ojp" xmlns:siri="http:\/\/www.siri.org.uk\/siri">/);
+	assert.match(out, /<LegBoard><siri:StopPointRef>ch:1:sloid:5000<\/siri:StopPointRef>/);
+	assert.match(out, /<LegStart><siri:StopPointRef>ch:1:sloid:5000:1<\/siri:StopPointRef>/);
 });
