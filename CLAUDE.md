@@ -22,7 +22,7 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 | `flightwatch/` | Python price checker (runs in GitHub Actions). `main.py` is the entry; `search.py` uses the `fli` Google Flights scraper; `deals.py` decides sales; `radar.py` is the Explore scan; `mailer.py`/`outbox.py` send email |
 | `tests/` | pytest suite for the checker |
 | `web/` | Cloudflare Worker `seatdip`: website, admin page, `/api/v1` for the app, `/chat`, MCP connector (`mcp.js`, `oauth.js`) |
-| `ground/` | Europe ground planner prototype (Node). `src/adapters/` has one file per rail operator (`db.js`, `trenitalia.js`, `sbb.js`, `oebb.js`), all returning the same offer shape; `pricer.js` asks each in turn; `run-route.js` prices a route file from `routes/`. Tests: `cd ground && npm test` |
+| `ground/` | Europe ground planner prototype (Node). `src/adapters/` has one file per operator (rail: `db`, `trenitalia`, `italo`, `sbb`, `oebb`, `renfe`, `mav`, `regiojet`, `leoexpress`, `europeansleeper`, `snalltaget`; bus: `flixbus`), all returning the same offer shape; `pricer.js` asks each in turn; `run-route.js` prices route files from `routes/` (the 8 classic trips, `ROUTE=classic` for all). Tests: `cd ground && npm test` |
 | `web/redirect/` | Tiny Worker that forwards the old flightwatch and farefall workers.dev addresses |
 | `app/` | Expo SDK 58 iPhone app (Expo Router, routes in `app/src/app/`). Read `app/AGENTS.md` before touching it |
 | `schema.sql`, `migrations/` | D1 schema. Changes are applied by hand (see below) |
@@ -105,17 +105,23 @@ users (invites, test blasts) without Aiden's OK. Use `preview-emails.yml` or the
 ### Price a ground route (prototype)
 
 Operator APIs can't be reached from the Claude sandbox, so test through Actions:
-`gh api -X POST repos/AidenHodgson/SeatDip/actions/workflows/ground-check.yml/dispatches -f ref=main -f "inputs[start_date]=YYYY-MM-DD" -f "inputs[only]=trenitalia,sbb"`.
+`gh api -X POST repos/AidenHodgson/SeatDip/actions/workflows/ground-check.yml/dispatches -f ref=main -f "inputs[route]=classic" -f "inputs[start_date]=YYYY-MM-DD" -f "inputs[only]=trenitalia,italo,sbb,renfe,mav,regiojet,leoexpress,europeansleeper,snalltaget,flixbus"`
+(`route` takes one route file, several separated by commas, or `classic`).
 The summary is on the run page; `results.json` is in the run's download (artifact). Rules for operators: identify
 ourselves in the user agent, stay slow, cache, and if an operator blocks or objects, stop. Don't route around a
 block with another of their endpoints, a faked browser, or anyone else's credentials: only use keys issued to us
 (a key an operator ships inside its own website, like SJ's, is off limits). Each adapter lists the countries it
 sells (`covers`) and is only asked about legs touching them.
 
-Status (Dec 4): Trenitalia works without a key (only `SALEABLE` options count as buyable). SBB works with our two
-free keys (`OJP_API_KEY` for trips, `OJP_FARE_API_KEY` for fares; NOVA can't price trips ending outside CH/LI).
-DB answers HTTP 452 OPS_BLOCKED and ÖBB a bot wall (403) to GitHub's servers; both adapters stop after the first
-refusal.
+Status (Dec 4): live prices with no key from Trenitalia (only `SALEABLE` options count as buyable), Italo (one
+anonymous session per search, Italian culture), Renfe (price calendar: the day's cheapest fare, no times, on sale about
+a month ahead; only station ids Renfe has answered for), MÁV (offer kind 4 when either end is abroad), RegioJet,
+Leo Express, European Sleeper, Snälltåget and FlixBus. SBB works with our two free keys (`OJP_API_KEY` for trips,
+`OJP_FARE_API_KEY` for fares; NOVA can't price trips ending outside CH/LI). DB answers HTTP 452 OPS_BLOCKED and ÖBB
+a bot wall (403) to GitHub's servers; leave them out with `only` (they stop after one refusal anyway). The 8 classic
+routes (27 legs, Jan 12 start): 13 legs with a live train price (Madrid to Seville only inside Renfe's window), 12
+bus only, London to Dublin to Edinburgh nothing. Known gap: Italo answers no trains for Rome to Naples (check the
+`NAC` code). A full `ROUTE=classic` run takes about 10 minutes.
 
 `ground/survey/survey.js` (manual "Europe operator survey" Action, `ground-survey.yml`, inputs `date` and `only`) is
 test tooling: a real price search for operators whose request format is known, and a can-a-server-load-it check for
@@ -130,7 +136,7 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   `ANTHROPIC_API_KEY` (turns on Ask Seatdip chat), `TRAVELPAYOUTS_TOKEN` (whole-trip cost; optional).
   `keep_vars = true` keeps dashboard variables across deploys.
 - GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`,
-  optional `OJP_FARE_API_KEY` (SBB fares for the ground pricer, free from opentransportdata.swiss),
+  optional `OJP_API_KEY` and `OJP_FARE_API_KEY` (SBB trips and fares for the ground pricer, free from opentransportdata.swiss),
   `EXPO_TOKEN` (lets `app-update.yml` publish over-the-air app updates; expo.dev > Access tokens).
 - Local deploys need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
