@@ -46,7 +46,7 @@ export function searchBody(from, to, date) {
 	return {
 		isRoundTrip: false, departureStation: from, arrivalStation: to, departureDate: date,
 		promoCode: '', passengersAges: null, seniorPassengers: 0, adultPassengers: 1,
-		youngPassengers: 0, childPassengers: 0, culture: 'en-GB', referrerURL: '', promocodeAlias: '',
+		youngPassengers: 0, childPassengers: 0, culture: 'it-IT', referrerURL: '', promocodeAlias: '',
 		hasPet: false, showBestPrices: true, showPrivateOffers: false, employeeOffer: null,
 		portalType: 'B2C', isExclusive: false, flowType: 'Booking',
 	};
