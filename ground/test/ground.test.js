@@ -4,7 +4,7 @@ import {addDays, parseDuration, minutesBetween} from '../src/util.js';
 import {makeOffer, bestOffer, normCurrency} from '../src/offer.js';
 import {journeyToOffer} from '../src/adapters/db.js';
 import {solutionToOffer, solutionsBody} from '../src/adapters/trenitalia.js';
-import {tagText, firstTripBlock, parseFare} from '../src/adapters/sbb.js';
+import {tagText, firstTripBlock, parseFare, parseStops, pickStop} from '../src/adapters/sbb.js';
 import {pickAdapters, priceLeg} from '../src/pricer.js';
 import {cell, buildMarkdown, money} from '../src/report.js';
 
@@ -86,6 +86,16 @@ test('SBB XML helpers', () => {
 	assert.equal(tagText(trip, 'StartTime'), '2027-01-12T07:05:00Z');
 	const fare = '<FareResult><FareProduct><FareProductName><Text>Single</Text></FareProductName><Price>51.00</Price><Currency>CHF</Currency></FareProduct></FareResult>';
 	assert.deepEqual(parseFare(fare)[0], {amount: 51, currency: 'CHF', name: 'Single'});
+});
+
+test('SBB picks the train station, not a namesake bus stop', () => {
+	const xml = `<PlaceResult><Place><StopPlace><StopPlaceRef>NO1</StopPlaceRef><StopPlaceName><Text>Lyngdal (Rom terminal) - Bus Station</Text></StopPlaceName></StopPlace><Mode><PtMode>bus</PtMode></Mode></Place></PlaceResult>
+<PlaceResult><Place><StopPlace><StopPlaceRef>8300263</StopPlaceRef><StopPlaceName><Text>Roma Termini</Text></StopPlaceName></StopPlace><Mode><PtMode>rail</PtMode></Mode></Place></PlaceResult>`;
+	const stops = parseStops(xml);
+	assert.equal(stops.length, 2);
+	assert.equal(pickStop(stops, 'Roma Termini').id, '8300263');
+	const bz = [{id: 'b', name: 'Bolzano South (Stazione FS) - Bus Station', modes: ['bus']}, {id: 't', name: 'Bolzano/Bozen', modes: ['rail']}];
+	assert.equal(pickStop(bz, 'Bolzano').id, 't');
 });
 
 test('SBB says needs key without one', async () => {

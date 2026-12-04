@@ -14,7 +14,10 @@ export const label = 'SBB';
 const BOOK_URL = 'https://www.sbb.ch/en';
 const REQUESTOR = 'seatdip_prod';
 
-const endpoint = () => process.env.OJP_FARE_URL || 'https://api.opentransportdata.swiss/ojp20';
+// Stops and trips come from OJP 2.0; prices from the separate OJP Fare service
+// (a beta that the same key can be subscribed to in the API manager).
+const TRIP_URL = 'https://api.opentransportdata.swiss/ojp20';
+const fareUrl = () => process.env.OJP_FARE_URL || 'https://api.opentransportdata.swiss/ojpfare/';
 
 function envelope(inner) {
 	const now = new Date().toISOString();
@@ -64,8 +67,8 @@ export function parseFare(xml) {
 	return prices;
 }
 
-async function ojp(body) {
-	const r = await fetchText(endpoint(), {
+async function ojp(body, url = TRIP_URL) {
+	const r = await fetchText(url, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/xml',
@@ -73,20 +76,57 @@ async function ojp(body) {
 		},
 		body,
 	});
-	if (!r.ok) throw new HttpError(r.status, endpoint(), r.text.replace(/\s+/g, ' ').slice(0, 240));
+	if (!r.ok) throw new HttpError(r.status, url, r.text.replace(/\s+/g, ' ').slice(0, 240));
 	const err = tagText(r.text, 'ErrorText') ?? tagText(r.text, 'Description');
 	if (err && !/<(?:\w+:)?(TripResult|PlaceResult|FareResult)/.test(r.text)) throw new Error(`OJP: ${err}`);
 	return r.text;
+}
+
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Every stop in a location answer, in order, with its name and modes.
+export function parseStops(xml) {
+	const out = [];
+	const re = /<(?:\w+:)?PlaceResult(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?PlaceResult>/g;
+	let m;
+	while ((m = re.exec(xml))) {
+		const block = m[1];
+		const id = tagText(block, 'StopPlaceRef');
+		if (!id) continue;
+		const nameBlock = block.match(/<(?:\w+:)?StopPlaceName>([\s\S]*?)<\/(?:\w+:)?StopPlaceName>/);
+		const name = (nameBlock && tagText(nameBlock[1], 'Text')) ?? tagText(block, 'Text') ?? id;
+		const modes = [...block.matchAll(/<(?:\w+:)?PtMode>([^<]+)</g)].map((x) => x[1].trim());
+		out.push({id, name, modes});
+	}
+	return out;
+}
+
+// Fuzzy search returns odd things ("Roma Termini" gave a bus stop in Norway),
+// so prefer stops whose name has every word of the query and that trains serve.
+export function pickStop(stops, query) {
+	const words = fold(query).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+	let best = null;
+	let bestScore = -Infinity;
+	for (const [i, s] of stops.entries()) {
+		const name = fold(s.name);
+		let score = -i * 0.1;
+		score += words.filter((w) => name.includes(w)).length * 2;
+		if (words.length && words.every((w) => name.includes(w))) score += 3;
+		if (s.modes.includes('rail')) score += 3;
+		if (/\bbus\b|busbahnhof|bus station|autostazione/.test(name)) score -= 4;
+		if (score > bestScore) { best = s; bestScore = score; }
+	}
+	return best;
 }
 
 async function findStop(query) {
 	const xml = await ojp(envelope(`<OJPLocationInformationRequest>
         <siri:RequestTimestamp>{{now}}</siri:RequestTimestamp>
         <InitialInput><Name>${esc(query)}</Name></InitialInput>
-        <Restrictions><Type>stop</Type><NumberOfResults>1</NumberOfResults></Restrictions>
+        <Restrictions><Type>stop</Type><NumberOfResults>10</NumberOfResults></Restrictions>
       </OJPLocationInformationRequest>`));
-	const ref = tagText(xml, 'StopPlaceRef');
-	return ref ? {id: ref, name: tagText(xml, 'Text') ?? query} : null;
+	const stop = pickStop(parseStops(xml), query);
+	return stop ? {id: stop.id, name: stop.name} : null;
 }
 
 export async function priceLeg(leg, {date}) {
@@ -111,11 +151,19 @@ export async function priceLeg(leg, {date}) {
 	const trip = firstTripBlock(tripXml);
 	if (!trip) return {status: 'no_price', note: 'SBB found no trip', matched: {from: from.name, to: to.name}, offers: []};
 
-	const fareXml = await ojp(envelope(`<OJPFareRequest>
+	let fareXml;
+	try {
+		fareXml = await ojp(envelope(`<OJPFareRequest>
         <siri:RequestTimestamp>{{now}}</siri:RequestTimestamp>
         <TripFareRequest>${trip}</TripFareRequest>
         <Params><FareAuthorityFilter>ch:1:NOVA</FareAuthorityFilter><TravelClass>second</TravelClass></Params>
-      </OJPFareRequest>`));
+      </OJPFareRequest>`), fareUrl());
+	} catch (e) {
+		if (e.status === 401 || e.status === 403) {
+			return {status: 'needs_key', note: `the key isn't subscribed to OJP Fare (HTTP ${e.status})`, matched: {from: from.name, to: to.name}, offers: []};
+		}
+		throw e;
+	}
 	const fares = parseFare(fareXml);
 	const checkedAt = new Date().toISOString();
 	const depart = tagText(trip, 'StartTime') ?? tagText(trip, 'TimetabledTime');
@@ -134,7 +182,9 @@ export async function priceLeg(leg, {date}) {
 	return {
 		status: offers.length ? 'ok' : 'no_price',
 		matched: {from: from.name, to: to.name},
-		note: 'full fare, no Half Fare card',
+		note: offers.length ? 'full fare, no Half Fare card' : 'SBB answered without a price',
 		offers,
+		// RAW=1 keeps the start of each answer for debugging
+		raw: process.env.RAW ? {trip: trip.slice(0, 2500), fare: fareXml.slice(0, 4000)} : undefined,
 	};
 }
