@@ -131,7 +131,11 @@ async function ojp(body, url = TRIP_URL, key = tripKey()) {
 		},
 		body,
 	});
-	if (!r.ok) throw new HttpError(r.status, url, r.text.replace(/\s+/g, ' ').slice(0, 240));
+	if (!r.ok) {
+		// OJP explains a refusal inside the XML; keep that part, not the envelope
+		const why = [...r.text.matchAll(/<(?:\w+:)?(?:ErrorText|Description|Text)(?:\s[^>]*)?>([^<]{3,})</g)].map((m) => m[1].trim());
+		throw new HttpError(r.status, url, (why.join(' | ') || r.text.replace(/\s+/g, ' ')).slice(0, 600));
+	}
 	const err = tagText(r.text, 'ErrorText') ?? tagText(r.text, 'Description');
 	if (err && !/<(?:\w+:)?(TripResult|PlaceResult|FareResult)/.test(r.text)) throw new Error(`OJP: ${err}`);
 	return r.text;
