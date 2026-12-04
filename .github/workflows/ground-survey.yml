@@ -1,0 +1,44 @@
+name: Europe operator survey
+
+# Test tooling for the ground planner, not product code. One polite request per
+# operator (a few more for real price searches) to see which European railways and
+# bus lines a server can price, which only give timetables, and which block.
+# Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Trip date for price searches (YYYY-MM-DD)
+        default: '2027-01-12'
+      only:
+        description: Operator ids to run, comma separated (blank = all)
+        required: false
+        default: ''
+
+concurrency:
+  group: ground-survey
+  cancel-in-progress: false
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ground
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Survey
+        env:
+          SURVEY_DATE: ${{ inputs.date }}
+          ONLY: ${{ inputs.only }}
+        run: node survey/survey.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: survey
+          path: ground/out/
+          if-no-files-found: ignore
